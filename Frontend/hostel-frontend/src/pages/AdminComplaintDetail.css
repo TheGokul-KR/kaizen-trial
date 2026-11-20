@@ -1,0 +1,48 @@
+/* AdminComplaintDetail.css — Ocean Mint motion + utilities for the ticket detail page.
+   Keep it next to AdminComplaintDetail.jsx (it is imported at the top of that file). */
+
+@keyframes acd-rise {
+  from { opacity: 0; transform: translateY(8px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+@keyframes acd-fade { from { opacity: 0; } to { opacity: 1; } }
+@keyframes acd-pop {
+  from { opacity: 0; transform: translateY(12px) scale(0.98); }
+  to { opacity: 1; transform: translateY(0) scale(1); }
+}
+@keyframes acd-toast {
+  from { opacity: 0; transform: translate(-50%, -10px); }
+  to { opacity: 1; transform: translate(-50%, 0); }
+}
+@keyframes acd-slide-up { from { transform: translateY(100%); } to { transform: translateY(0); } }
+@keyframes acd-ping { 75%, 100% { transform: scale(2.2); opacity: 0; } }
+@keyframes acd-pulse { 50% { opacity: 0.5; } }
+@keyframes acd-float { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-8px); } }
+@keyframes acd-skeleton { 0% { background-position: 200% 0; } 100% { background-position: -200% 0; } }
+
+.acd-rise { animation: acd-rise 420ms cubic-bezier(0.22, 1, 0.36, 1) both; }
+.acd-fade { animation: acd-fade 180ms ease-out both; }
+.acd-pop { animation: acd-pop 260ms cubic-bezier(0.22, 1, 0.36, 1) both; }
+.acd-toast { animation: acd-toast 260ms cubic-bezier(0.22, 1, 0.36, 1) both; }
+.acd-slide-up { animation: acd-slide-up 320ms cubic-bezier(0.22, 1, 0.36, 1) both; }
+.acd-ping { animation: acd-ping 1.8s cubic-bezier(0, 0, 0.2, 1) infinite; }
+.acd-ping-solid { animation: acd-pulse 2s ease-in-out infinite; }
+.acd-shimmer { animation: acd-pulse 2s ease-in-out infinite; }
+.acd-float { animation: acd-float 9s ease-in-out infinite; }
+
+.acd-skeleton {
+  background: linear-gradient(90deg, #dff3f0 25%, #f2fbfa 37%, #dff3f0 63%);
+  background-size: 400% 100%;
+  animation: acd-skeleton 1.4s ease infinite;
+}
+
+.acd-root { -webkit-tap-highlight-color: transparent; }
+.acd-noscroll { scrollbar-width: none; -ms-overflow-style: none; }
+.acd-noscroll::-webkit-scrollbar { display: none; }
+
+@media (prefers-reduced-motion: reduce) {
+  .acd-rise, .acd-fade, .acd-pop, .acd-toast, .acd-slide-up,
+  .acd-ping, .acd-ping-solid, .acd-shimmer, .acd-float, .acd-skeleton {
+    animation: none !important;
+  }
+}

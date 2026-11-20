@@ -1,0 +1,7 @@
+{
+  "dependencies": {
+    "framer-motion": "^12.36.0",
+    "lucide-react": "^0.577.0",
+    "nodemailer": "^8.0.2"
+  }
+}

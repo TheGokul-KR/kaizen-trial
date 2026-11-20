@@ -1,0 +1,425 @@
+import { BrowserRouter, Routes, Route, Navigate } from "react-router-dom";
+
+import Settings from "./pages/Settings";
+import "./pwa";
+import StartupSplash from "./components/StartupSplash";
+import Login from "./pages/Login";
+import ForgotPassword from "./pages/ForgotPassword";
+import ResetPassword from "./pages/ResetPassword";
+import WelcomePage from "./pages/WelcomePage";
+
+import AdminDashboard from "./pages/AdminDashboard";
+import AdminActivateAccount from "./pages/AdminActivateAccount";
+import AdminAdministratorRegistry from "./pages/AdminAdministratorRegistry";
+import AdminAdministratorForm from "./pages/AdminAdministratorForm";
+import AdminAdministratorAccess from "./pages/AdminAdministratorAccess";
+import AdminComplaints from "./pages/AdminComplaints";
+import AdminComplaintDetail from "./pages/AdminComplaintDetail";
+import AdminManageTechnicians from "./pages/AdminManageTechnicians";
+import AdminHODs from "./pages/AdminHODs.jsx";
+import ManagementAdminManagement from "./pages/ManagementAdminManagement";
+
+import TechnicianDashboard from "./pages/TechnicianDashboard";
+import TechnicianComplaintView from "./pages/TechnicianComplaintView";
+import TechnicianRadar from "./pages/TechnicianRadar";
+import TechnicianActivateAccount from "./pages/TechnicianActivateAccount";
+import HODActivateAccount from "./pages/HODActivateAccount";
+
+import { clearSession } from "./utils/clearSession";
+
+import AdminCommunications from "./pages/AdminCommunications";
+
+import HODDashboard from "./pages/HODDashboard";
+import HODCreateTicket from "./pages/HODCreateTicket";
+import HODTicketDetail from "./pages/HODTicketDetail";
+
+import { ToastContainer } from "react-toastify";
+import "react-toastify/dist/ReactToastify.css";
+
+/* =========================================================
+   PROTECTED ROUTE
+========================================================= */
+
+const ProtectedRoute = ({ children, allowedRoles = [] }) => {
+  const token = localStorage.getItem("token");
+  const role = localStorage.getItem("role")?.trim().toLowerCase();
+
+  if (!token) {
+    return <Navigate to="/login" replace />;
+  }
+
+  try {
+    const payload = JSON.parse(atob(token.split(".")[1]));
+
+    if (payload.exp && payload.exp * 1000 < Date.now()) {
+clearSession();
+
+      return <Navigate to="/login" replace />;
+    }
+  } catch {
+clearSession();
+
+    return <Navigate to="/login" replace />;
+  }
+
+  if (
+    allowedRoles.length > 0 &&
+    !allowedRoles
+      .map((item) => item.toLowerCase())
+      .includes(role)
+  ) {
+    return <Navigate to="/login" replace />;
+  }
+
+  return children;
+};
+const getHomeForSession = () => {
+  const token = localStorage.getItem("token");
+  if (!token) return null;
+
+  try {
+    const payload = JSON.parse(atob(token.split(".")[1]));
+    if (payload.exp && payload.exp * 1000 < Date.now()) return null;
+  } catch {
+    return null;
+  }
+
+  const role = (localStorage.getItem("role") || "").trim().toLowerCase();
+  if (role === "hod") return "/hod";
+  if (role === "admin" || role === "managementadmin") return "/admin";
+  if (role === "technician") return "/technician";
+  return null;
+};
+
+const RedirectIfLoggedIn = ({ children }) => {
+  const home = getHomeForSession();
+  return home ? <Navigate to={home} replace /> : children;
+};
+/* =========================================================
+   APP
+========================================================= */
+
+function App() {
+  return (
+    <BrowserRouter>
+      <StartupSplash />
+
+      <ToastContainer
+        position="top-right"
+        autoClose={3000}
+        newestOnTop
+        closeOnClick
+        pauseOnHover
+      />
+
+      <Routes>
+
+        {/* =====================================================
+            PUBLIC
+        ===================================================== */}
+
+        <Route
+          path="/"
+          element={
+            <RedirectIfLoggedIn>
+              <WelcomePage />
+            </RedirectIfLoggedIn>
+          }
+        />
+
+        <Route
+          path="/login"
+          element={
+            <RedirectIfLoggedIn>
+              <Login />
+            </RedirectIfLoggedIn>
+          }
+        />
+
+        <Route
+          path="/forgot-password"
+          element={<ForgotPassword />}
+        />
+
+        <Route
+          path="/reset-password"
+          element={<ResetPassword />}
+        />
+{/* ACCOUNT ACTIVATION ROUTES — PUBLIC */}
+
+<Route
+  path="/technician/activate"
+  element={<TechnicianActivateAccount />}
+/>
+
+<Route
+  path="/hod/activate"
+  element={<HODActivateAccount />}
+/>
+
+<Route
+  path="/hod/activate-account"
+  element={<HODActivateAccount />}
+/>
+
+
+
+<Route
+  path="/admin/activate"
+  element={<AdminActivateAccount />}
+/>
+        {/* =====================================================
+            ADMIN
+        ===================================================== */}
+
+<Route
+  path="/admin"
+  element={
+    <ProtectedRoute allowedRoles={["admin", "managementadmin"]}>
+      <AdminDashboard />
+    </ProtectedRoute>
+  }
+/>
+
+      <Route
+  path="/admin/administrators"
+  element={
+    <ProtectedRoute allowedRoles={["admin"]}>
+      <AdminAdministratorRegistry />
+    </ProtectedRoute>
+  }
+/>
+      <Route
+  path="/admin/administrators/new"
+  element={
+    <ProtectedRoute allowedRoles={["admin"]}>
+      <AdminAdministratorForm />
+    </ProtectedRoute>
+  }
+/>
+
+<Route
+  path="/admin/administrators/access"
+  element={
+    <ProtectedRoute allowedRoles={["admin"]}>
+      <AdminAdministratorAccess />
+    </ProtectedRoute>
+  }
+/>
+
+<Route
+  path="/admin/administrators/:id"
+  element={
+    <ProtectedRoute allowedRoles={["admin"]}>
+      <AdminAdministratorForm />
+    </ProtectedRoute>
+  }
+/>
+        {/* ADMIN TICKETS */}
+
+        <Route
+          path="/admin/complaints"
+          element={
+            <ProtectedRoute allowedRoles={["admin"]}>
+              <AdminComplaints />
+            </ProtectedRoute>
+          }
+        />
+
+        <Route
+          path="/admin/complaints/:id"
+          element={
+            <ProtectedRoute allowedRoles={["admin"]}>
+              <AdminComplaintDetail />
+            </ProtectedRoute>
+          }
+        />
+<Route
+  path="/admin/hods"
+  element={
+    <ProtectedRoute allowedRoles={["admin"]}>
+      <AdminHODs />
+    </ProtectedRoute>
+  }
+/>
+
+<Route
+  path="/hod/settings"
+  element={
+    <ProtectedRoute allowedRoles={["hod"]}>
+      <Settings role="hod" />
+    </ProtectedRoute>
+  }
+/>
+
+<Route
+  path="/admin/settings"
+  element={
+    <ProtectedRoute allowedRoles={["admin"]}>
+      <Settings role="admin" />
+    </ProtectedRoute>
+  }
+/>
+
+<Route
+  path="/technician/settings"
+  element={
+    <ProtectedRoute allowedRoles={["technician"]}>
+      <Settings role="technician" />
+    </ProtectedRoute>
+  }
+/>
+        {/* =====================================================
+            ADMIN TECHNICIAN MANAGEMENT
+        ===================================================== */}
+
+        <Route
+          path="/admin/technicians"
+          element={
+            <ProtectedRoute allowedRoles={["admin"]}>
+              <AdminManageTechnicians />
+            </ProtectedRoute>
+          }
+        />
+
+        {/* =====================================================
+            MANAGEMENT REPRESENTATIVE MANAGEMENT
+        ===================================================== */}
+
+        <Route
+          path="/admin/management"
+          element={
+            <ProtectedRoute allowedRoles={["admin"]}>
+              <ManagementAdminManagement />
+            </ProtectedRoute>
+          }
+        />
+
+        {/* =====================================================
+            ADMIN COMMUNICATIONS
+        ===================================================== */}
+
+        <Route
+          path="/admin/communications"
+          element={
+            <ProtectedRoute allowedRoles={["admin"]}>
+              <AdminCommunications />
+            </ProtectedRoute>
+          }
+        />
+
+        {/* =====================================================
+            MANAGEMENT ADMIN
+        ===================================================== */}
+
+
+        {/* =====================================================
+            HOD
+        ===================================================== */}
+
+        <Route
+          path="/hod"
+          element={
+            <ProtectedRoute allowedRoles={["hod"]}>
+              <HODDashboard />
+            </ProtectedRoute>
+          }
+        />
+
+        <Route
+          path="/hod/tickets/new"
+          element={
+            <ProtectedRoute allowedRoles={["hod"]}>
+              <HODCreateTicket />
+            </ProtectedRoute>
+          }
+        />
+
+        <Route
+          path="/hod/tickets/:id/edit"
+          element={
+            <ProtectedRoute allowedRoles={["hod"]}>
+              <HODCreateTicket />
+            </ProtectedRoute>
+          }
+        />
+
+        <Route
+          path="/hod/tickets/:id"
+          element={
+            <ProtectedRoute allowedRoles={["hod"]}>
+              <HODTicketDetail />
+            </ProtectedRoute>
+          }
+        />
+
+{/* =====================================================
+    TECHNICIAN
+===================================================== */}
+
+<Route
+  path="/technician"
+  element={
+    <ProtectedRoute allowedRoles={["technician"]}>
+      <TechnicianDashboard />
+    </ProtectedRoute>
+  }
+/>
+<Route
+  path="/technician/complaint/:id"
+  element={
+    <ProtectedRoute allowedRoles={["technician"]}>
+      <TechnicianComplaintView />
+    </ProtectedRoute>
+  }
+/>
+<Route
+  path="/technician/radar"
+  element={
+    <ProtectedRoute allowedRoles={["technician"]}>
+      <TechnicianRadar />
+    </ProtectedRoute>
+  }
+/>
+        {/* =====================================================
+            OLD V1 ROUTES
+        ===================================================== */}
+
+        <Route
+          path="/student/*"
+          element={
+            <Navigate to="/login" replace />
+          }
+        />
+
+        <Route
+          path="/signup"
+          element={
+            <Navigate to="/login" replace />
+          }
+        />
+
+        <Route
+          path="/request-access"
+          element={
+            <Navigate to="/login" replace />
+          }
+        />
+
+        {/* =====================================================
+            UNKNOWN ROUTES
+        ===================================================== */}
+
+        <Route
+          path="*"
+          element={
+            <Navigate to="/" replace />
+          }
+        />
+
+      </Routes>
+    </BrowserRouter>
+  );
+}
+
+export default App;

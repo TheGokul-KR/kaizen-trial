@@ -1,0 +1,43 @@
+import groovy.json.JsonOutput
+
+plugins {
+    id 'com.android.application' version '8.13.2'
+}
+
+def originText = providers.gradleProperty('kaizenTrialOrigin')
+    .orElse(providers.environmentVariable('KAIZEN_TRIAL_ORIGIN'))
+    .getOrElse('')
+
+def origin = URI.create(originText)
+if (origin.scheme != 'https' || !origin.host || origin.userInfo ||
+        origin.port != -1 || origin.query || origin.fragment ||
+        !(origin.path in ['', '/'])) {
+    throw new GradleException('Set kaizenTrialOrigin to the HTTPS origin of the KAIZEN trial website.')
+}
+
+def site = 'https://' + origin.host.toLowerCase(Locale.ROOT)
+def association = JsonOutput.toJson([[
+    relation: ['delegate_permission/common.handle_all_urls'],
+    target: [namespace: 'web', site: site]
+]])
+
+android {
+    namespace 'com.kaizen.iiet.trial'
+    compileSdk 36
+
+    defaultConfig {
+        applicationId 'com.kaizen.iiet.trial'
+        minSdk 24
+        targetSdk 36
+        versionCode 1
+        versionName '1.0-trial'
+
+        manifestPlaceholders = [kaizenHost: origin.host.toLowerCase(Locale.ROOT)]
+        resValue 'string', 'kaizen_launch_url', site + '/'
+        resValue 'string', 'asset_statements', association.replace('"', '\\"')
+    }
+}
+
+dependencies {
+    implementation 'com.google.androidbrowserhelper:androidbrowserhelper:2.7.4'
+}

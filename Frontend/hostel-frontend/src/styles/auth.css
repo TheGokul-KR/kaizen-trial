@@ -1,0 +1,230 @@
+/* ================= GLOBAL ================= */
+* {
+  box-sizing: border-box;
+}
+
+.auth-bg {
+  min-height: 100vh;
+  background: radial-gradient(circle at top,#1e1b4b,#020617 70%);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-family: Inter, system-ui, sans-serif;
+  padding: 16px;
+}
+
+/* ================= GLASS CARD ================= */
+.auth-glass {
+  width: 100%;
+  max-width: 420px;
+  padding: 28px 22px;
+  border-radius: 22px;
+  background: linear-gradient(145deg, rgba(30,41,59,.92), rgba(49,46,129,.88));
+  backdrop-filter: blur(18px);
+  border: 1px solid rgba(99,102,241,.35);
+  box-shadow: 0 25px 50px rgba(0,0,0,.55);
+  animation: fadeSlide .7s ease;
+}
+
+@keyframes fadeSlide {
+  from {opacity:0; transform:translateY(20px);}
+  to {opacity:1; transform:translateY(0);}
+}
+
+/* ================= BRAND ================= */
+.auth-brand {
+  text-align: center;
+  margin-bottom: 22px;
+}
+
+.brand-title {
+  font-size: clamp(22px, 6vw, 32px);
+  font-weight: 900;
+  background: linear-gradient(90deg,#6366f1,#22d3ee,#a78bfa);
+  -webkit-background-clip: text;
+  color: transparent;
+}
+
+.brand-title span {
+  color:#22d3ee;
+}
+
+.brand-subtitle {
+  font-size: clamp(14px, 4vw, 20px);
+  font-weight: 700;
+  color:#e0e7ff;
+  margin-top:-4px;
+}
+
+/* ================= TITLE ================= */
+.auth-title {
+  text-align: center;
+  font-size: clamp(14px, 4vw, 18px);
+  color: white;
+  margin-bottom: 18px;
+}
+
+/* ================= MESSAGE ================= */
+.auth-msg {
+  background: rgba(0,0,0,.45);
+  padding: 10px 14px;
+  border-radius: 10px;
+  font-size: 13px;
+  color: #fde68a;
+  margin-bottom: 14px;
+  border: 1px solid rgba(251,191,36,.4);
+}
+
+/* ================= FORM ================= */
+.auth-form {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+/* ================= INPUT ================= */
+.input-group {
+  position: relative;
+}
+
+.input-group input {
+  width: 100%;
+  padding: 16px 14px;
+  border-radius: 14px;
+  border: 1px solid #334155;
+  background: rgba(15,23,42,.7);
+  color: white;
+  font-size: 14px;
+  outline: none;
+  transition: .25s;
+}
+
+.input-group label {
+  position: absolute;
+  left: 14px;
+  top: 50%;
+  transform: translateY(-50%);
+  font-size: 13px;
+  color: #94a3b8;
+  pointer-events: none;
+  transition: .25s;
+  background: transparent;
+}
+
+/* FLOAT FIX */
+.input-group input:focus + label,
+.input-group input:not(:placeholder-shown) + label {
+  top: -7px;
+  background: #020617;
+  padding: 0 6px;
+  font-size: 11px;
+  color: #38bdf8;
+}
+
+/* FOCUS */
+.input-group input:focus {
+  border-color: #6366f1;
+  box-shadow: 0 0 0 2px rgba(99,102,241,.45);
+}
+
+/* ================= BUTTON ================= */
+.auth-btn {
+  background: linear-gradient(135deg,#6366f1,#8b5cf6);
+  border: none;
+  padding: 15px;
+  border-radius: 16px;
+  font-size: 15px;
+  font-weight: 700;
+  color: white;
+  cursor: pointer;
+  transition: .25s;
+  box-shadow: 0 10px 22px rgba(99,102,241,.45);
+}
+
+.auth-btn:active {
+  transform: scale(.97);
+}
+
+.auth-btn:disabled {
+  opacity:.6;
+  cursor:not-allowed;
+}
+
+/* ================= LINKS ================= */
+.auth-links {
+  margin-top: 18px;
+  display: flex;
+  justify-content: space-between;
+  font-size: 13px;
+  color: #c7d2fe;
+}
+
+.auth-links span {
+  cursor: pointer;
+  padding: 6px 4px;
+}
+
+/* ================= STATUS ================= */
+.auth-success {
+  color:#22c55e;
+  border-color:#22c55e;
+}
+
+.auth-error {
+  color:#ef4444;
+  border-color:#ef4444;
+}
+
+/* ================= MOBILE SAFETY ================= */
+@media(max-width:400px){
+  .auth-glass{
+    padding: 22px 18px;
+  }
+
+  .auth-links{
+    flex-direction: column;
+    gap: 8px;
+    text-align:center;
+  }
+}
+.role-select{
+  padding:14px;
+  border-radius:14px;
+  background:rgba(15,23,42,.7);
+  color:white;
+  border:1px solid #334155;
+  font-size:14px;
+}
+
+.strength-text{
+  font-size:12px;
+  color:#c7d2fe;
+}
+
+.strength-1{color:#ef4444;}
+.strength-2{color:#facc15;}
+.strength-3,.strength-4{color:#22c55e;}
+
+.otp-resend{
+  text-align:center;
+  margin-top:10px;
+  font-size:12px;
+  color:#c7d2fe;
+}
+
+.otp-resend span{
+  color:#38bdf8;
+  cursor:pointer;
+}
+
+.signup-success{
+  text-align:center;
+  color:#22c55e;
+  font-weight:700;
+}
+
+.signup-success p{
+  font-size:13px;
+  color:#c7d2fe;
+  margin-top:10px;
+}
