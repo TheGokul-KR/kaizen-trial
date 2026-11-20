@@ -14,8 +14,10 @@
         <meta-data android:name="asset_statements" android:resource="@string/asset_statements" />
 
         <activity
-            android:name="com.google.androidbrowserhelper.trusted.LauncherActivity"
-            android:exported="true">
+            android:name=".KaizenLauncherActivity"
+            android:exported="true"
+            android:launchMode="singleTop"
+            android:theme="@style/KaizenLauncherTheme">
             <meta-data
                 android:name="android.support.customtabs.trusted.DEFAULT_URL"
                 android:value="@string/kaizen_launch_url" />
@@ -36,6 +38,12 @@
                 <data android:scheme="https" android:host="${kaizenHost}" />
             </intent-filter>
         </activity>
+
+        <!-- Existing pinned icons may still open the original component by name. -->
+        <activity-alias
+            android:name="com.google.androidbrowserhelper.trusted.LauncherActivity"
+            android:exported="true"
+            android:targetActivity=".KaizenLauncherActivity" />
 
         <activity
             android:name="com.google.androidbrowserhelper.trusted.FocusActivity"

@@ -1,5 +1,16 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name">KAIZEN</string>
+    <string name="launcher_opening">Opening KAIZEN…</string>
+    <string name="launcher_browser_hint">You can also open KAIZEN in your browser.</string>
+    <string name="launcher_browser_unavailable">Open KAIZEN with Chrome or another browser.</string>
+    <string name="launcher_open_browser">Open in browser</string>
     <color name="kaizen_teal">#0B7F8C</color>
+    <color name="kaizen_launcher_surface">#F4F8F9</color>
+    <style name="KaizenLauncherTheme" parent="android:style/Theme.Material.Light.NoActionBar">
+        <item name="android:windowBackground">@color/kaizen_launcher_surface</item>
+        <item name="android:statusBarColor">@color/kaizen_teal</item>
+        <item name="android:navigationBarColor">@color/kaizen_teal</item>
+        <item name="android:colorAccent">@color/kaizen_teal</item>
+    </style>
 </resources>
