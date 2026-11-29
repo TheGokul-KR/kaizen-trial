@@ -660,7 +660,7 @@ function TechnicianDashboard() {
             <div className="relative flex items-start justify-between gap-3">
               <div className="min-w-0">
                 <p className="inline-flex items-center gap-1.5 rounded-full bg-white/15 px-2.5 py-1 text-[10.5px] font-bold backdrop-blur">
-                  <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-emerald-300" />
+                  <span className="h-1.5 w-1.5 rounded-full bg-emerald-300" />
                   On duty
                 </p>
                 <h1 className="mt-2.5 break-words text-[26px] font-extrabold leading-tight tracking-tight sm:text-4xl">

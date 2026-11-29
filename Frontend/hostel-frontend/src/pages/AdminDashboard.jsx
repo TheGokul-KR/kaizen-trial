@@ -63,7 +63,7 @@ const STATUS_CONFIG = {
 const PRIORITY_CONFIG = {
   Low: { bg: "bg-slate-100 text-slate-600", border: "border-slate-200", blink: "" },
   Medium: { bg: "bg-blue-50 text-blue-700", border: "border-blue-200", blink: "" },
-  High: { bg: "bg-orange-500 text-white", border: "border-orange-500", blink: "adm-blink-slow" },
+  High: { bg: "bg-orange-500 text-white", border: "border-orange-500", blink: "" },
   Critical: { bg: "bg-rose-600 text-white", border: "border-rose-600", blink: "adm-blink-mid" },
 };
 
@@ -963,17 +963,13 @@ export default function AdminDashboard() {
         .adm-ns{scrollbar-width:none;-ms-overflow-style:none}.adm-ns::-webkit-scrollbar{display:none}
         @keyframes admBlink{0%,100%{opacity:1}50%{opacity:.5}}
         @keyframes admSoft{0%,100%{opacity:1}50%{opacity:.7}}
-        @keyframes admFloat{0%,100%{transform:translateY(0)}50%{transform:translateY(-8px)}}
-        @keyframes admFresh{0%{box-shadow:0 0 0 0 rgba(20,184,166,.55)}70%{box-shadow:0 0 0 10px rgba(20,184,166,0)}100%{box-shadow:0 0 0 0 rgba(20,184,166,0)}}
         .adm-eta{box-shadow:0 0 0 1.5px rgba(185,28,28,.75)}
         .adm-crit{box-shadow:0 0 0 1.5px rgba(244,63,94,.5)}
         .adm-high{box-shadow:0 0 0 1.5px rgba(249,115,22,.45)}
-        .adm-blink-fast{animation:admBlink 2s ease-in-out infinite}
-        .adm-blink-mid{animation:admSoft 2.8s ease-in-out infinite}
-        .adm-blink-slow{}
-        .adm-float{animation:admFloat 9s ease-in-out infinite}
-        .adm-fresh{border-color:#14b8a6 !important;animation:admFresh 1.6s ease-out 3}
-        @media (prefers-reduced-motion:reduce){.adm-eta,.adm-crit,.adm-high,.adm-blink-fast,.adm-blink-mid,.adm-blink-slow,.adm-float,.adm-fresh{animation:none!important}}
+        .adm-blink-fast{animation:admBlink 1.2s ease-in-out 2}
+        .adm-blink-mid{animation:admSoft 1.6s ease-in-out 2}
+        .adm-fresh{border-color:#14b8a6 !important}
+        @media (prefers-reduced-motion:reduce){.adm-blink-fast,.adm-blink-mid{animation:none}}
       `}</style>
 
       {/* EMERGENCY ESCALATION POPUP */}
@@ -1002,13 +998,13 @@ export default function AdminDashboard() {
                   <motion.div
                     className="absolute inset-0 bg-white/10"
                     animate={{ opacity: [0, 0.6, 0] }}
-                    transition={{ repeat: Infinity, duration: 1.2 }}
+                    transition={{ repeat: 1, duration: 1.2 }}
                   />
                 )}
                 <motion.div
                   className="relative flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-white/15"
                   animate={reduceMotion ? {} : { scale: [1, 1.12, 1] }}
-                  transition={{ repeat: Infinity, duration: 0.9 }}
+                  transition={{ repeat: 1, duration: 0.9 }}
                 >
                   <AlertTriangle size={22} />
                 </motion.div>
@@ -1140,9 +1136,9 @@ export default function AdminDashboard() {
         {/* HERO */}
         <header className="relative overflow-hidden bg-gradient-to-br from-[#0ea5a4] via-[#0d9488] to-[#2563eb] pb-14 pt-[calc(1rem+env(safe-area-inset-top))] text-white sm:pb-16">
           <div aria-hidden="true" className="pointer-events-none absolute inset-0">
-            <div className="adm-float absolute -right-10 top-2 h-44 w-44 rounded-full bg-teal-300/30" />
+            <div className="absolute -right-10 top-2 h-44 w-44 rounded-full bg-teal-300/30" />
             <div className="absolute right-16 top-16 h-28 w-12 rotate-[20deg] rounded-full bg-sky-300/60" />
-            <div className="adm-float absolute right-1/3 top-8 h-8 w-8 rounded-full bg-amber-200/90" />
+            <div className="absolute right-1/3 top-8 h-8 w-8 rounded-full bg-amber-200/90" />
             <div className="absolute -left-12 bottom-0 h-36 w-36 rounded-full bg-emerald-200/20" />
             <div className="absolute left-1/3 -top-10 h-28 w-28 rounded-full bg-cyan-200/20" />
           </div>
@@ -1410,7 +1406,7 @@ export default function AdminDashboard() {
                     }}
                     className="adm-high group flex cursor-pointer items-center gap-3 rounded-[20px] bg-orange-50 p-3 text-left transition hover:bg-orange-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-orange-500"
                   >
-                    <div className="adm-blink-slow flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-orange-500 text-white shadow-md shadow-orange-500/40">
+                    <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-orange-500 text-white shadow-md shadow-orange-500/40">
                       <AlertTriangle size={17} />
                     </div>
                     <div className="min-w-0 flex-1">
@@ -1797,7 +1793,7 @@ export default function AdminDashboard() {
                 <div className="mt-3 space-y-3">
                   {[
                     { label: "Critical", value: calculated.critical, dot: "#f43f5e", bg: "bg-rose-500", blink: "adm-blink-mid" },
-                    { label: "High", value: calculated.high, dot: "#f97316", bg: "bg-orange-500", blink: "adm-blink-slow" },
+                    { label: "High", value: calculated.high, dot: "#f97316", bg: "bg-orange-500", blink: "" },
                     {
                       label: "Medium",
                       value: tickets.filter((t) => t.priority === "Medium").length,

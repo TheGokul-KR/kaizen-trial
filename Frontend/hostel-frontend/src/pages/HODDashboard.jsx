@@ -89,24 +89,13 @@ const formatDate = (value) => {
 
 const CARD = "rounded-[24px] bg-white shadow-[0_10px_30px_-14px_rgba(70,40,160,0.22)]";
 
-function Ping({ className = "bg-emerald-400" }) {
-  return (
-    <span className="relative flex h-2 w-2 shrink-0">
-      <span
-        className={`absolute inline-flex h-full w-full animate-ping rounded-full opacity-70 motion-reduce:animate-none ${className}`}
-      />
-      <span className={`relative inline-flex h-2 w-2 rounded-full ${className}`} />
-    </span>
-  );
-}
-
 function Blink({ children, className = "", duration = 1 }) {
   const reduce = useReducedMotion();
   return (
     <motion.span
       className={className}
       animate={reduce ? undefined : { opacity: [1, 0.3, 1] }}
-      transition={reduce ? undefined : { repeat: Infinity, duration, ease: "easeInOut" }}
+      transition={reduce ? undefined : { repeat: 1, duration, ease: "easeInOut" }}
     >
       {children}
     </motion.span>
@@ -413,7 +402,7 @@ export default function HODDashboard() {
             >
               <RefreshCw size={13} className={refreshing ? "animate-spin" : ""} />
               {refreshing ? "Syncing" : "Live"}
-              <Ping />
+              <span aria-hidden="true" className="h-2 w-2 shrink-0 rounded-full bg-emerald-400" />
             </button>
 
             <Link
@@ -526,7 +515,7 @@ export default function HODDashboard() {
                 aria-hidden="true"
                 className="pointer-events-none absolute inset-0 bg-orange-400/15"
                 animate={{ opacity: [0, 1, 0] }}
-                transition={{ repeat: Infinity, duration: 1.4 }}
+                transition={{ repeat: 1, duration: 1.4 }}
               />
             )}
             <span className="relative flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-white text-orange-600">
@@ -668,10 +657,7 @@ export default function HODDashboard() {
                     }`}
                   >
                     {isReturned && (
-                      <Blink
-                        duration={1.2}
-                        className="absolute inset-y-3 left-0 w-[3px] rounded-full bg-orange-500"
-                      />
+                      <span aria-hidden="true" className="absolute inset-y-3 left-0 w-[3px] rounded-full bg-orange-500" />
                     )}
 
                     <div className="flex items-start justify-between gap-3">
