@@ -20,6 +20,7 @@ enum: ["HOD", "Admin", "ManagementAdmin", "Technician"],
 
     // Browser push subscription endpoint
     sessionKey: String,
+    sessionAudience: String,
     sessionVersion: Number,
     sessionExpiresAt: Date,
     endpoint: {

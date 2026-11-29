@@ -97,8 +97,8 @@ function ResetPassword() {
       return;
     }
 
-    if (!password) {
-      setMsg("New password required.");
+    if (password.length < 12 || new TextEncoder().encode(password).length > 72) {
+      setMsg("Use at least 12 characters and at most 72 bytes for your new password.");
       setStatus("error");
       return;
     }

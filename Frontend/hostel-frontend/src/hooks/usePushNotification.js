@@ -31,7 +31,7 @@ export function usePushNotification() {
         !("PushManager" in window) ||
         typeof Notification === "undefined" ||
         Notification.permission !== "granted" ||
-        !sessionStorage.getItem("token")
+        !sessionStorage.getItem("userId")
       ) {
         setEnabled(false);
         return false;
@@ -70,14 +70,8 @@ export function usePushNotification() {
         );
       }
 
-      if (!sessionStorage.getItem("token")) {
+      if (!sessionStorage.getItem("userId")) {
         throw new Error("Please log in before enabling notifications.");
-      }
-
-      const vapidPublicKey = import.meta.env.VITE_VAPID_PUBLIC_KEY;
-
-      if (!vapidPublicKey) {
-        throw new Error("Push notification configuration is missing.");
       }
 
       let permission = Notification.permission;
@@ -97,10 +91,14 @@ export function usePushNotification() {
         await registration.pushManager.getSubscription();
 
       if (!subscription) {
+        const { data } = await api.get("/push/vapid-public-key");
+        if (!data?.publicKey) {
+          throw new Error("Push notification configuration is missing.");
+        }
         subscription = await registration.pushManager.subscribe({
           userVisibleOnly: true,
           applicationServerKey:
-            urlBase64ToUint8Array(vapidPublicKey),
+            urlBase64ToUint8Array(data.publicKey),
         });
       }
 

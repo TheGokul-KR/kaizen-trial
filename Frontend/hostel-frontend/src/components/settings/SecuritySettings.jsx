@@ -22,12 +22,12 @@ const STRENGTH = [
 function getStrength(password) {
   if (!password) return 0;
   const score = [
-    password.length >= 6,
-    password.length >= 10,
+    password.length >= 12,
+    password.length >= 16,
     /[a-z]/.test(password) && /[A-Z]/.test(password),
     /\d/.test(password) || /[^A-Za-z0-9]/.test(password),
   ].filter(Boolean).length;
-  return password.length < 6 ? Math.min(score, 1) : Math.max(score, 2);
+  return password.length < 12 ? Math.min(score, 1) : Math.max(score, 2);
 }
 
 function PasswordField({
@@ -112,7 +112,7 @@ export default function SecuritySettings({
   const strength = getStrength(form.newPassword);
   const meta = STRENGTH[strength];
 
-  const longEnough = form.newPassword.length >= 6;
+  const longEnough = form.newPassword.length >= 12;
   const differs =
     !!form.newPassword && form.newPassword !== form.currentPassword;
   const matches =
@@ -144,7 +144,7 @@ export default function SecuritySettings({
           <PasswordField
             name="newPassword"
             label="New password"
-            placeholder="At least 6 characters"
+            placeholder="At least 12 characters"
             autoComplete="new-password"
             value={form.newPassword}
             onChange={changeField}
@@ -230,7 +230,7 @@ export default function SecuritySettings({
           </div>
 
           <ul className="space-y-2.5">
-            <Requirement met={longEnough}>At least 6 characters</Requirement>
+            <Requirement met={longEnough}>At least 12 characters</Requirement>
             <Requirement met={differs}>Different from current</Requirement>
             <Requirement met={matches}>Both entries match</Requirement>
           </ul>

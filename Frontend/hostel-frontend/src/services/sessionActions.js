@@ -1,5 +1,6 @@
 import api from "./api";
 import { clearSession } from "../utils/clearSession";
+import { toast } from "react-toastify";
 
 export async function signOut() {
   let subscription;
@@ -12,10 +13,13 @@ export async function signOut() {
 
   try {
     await api.post("/auth/logout", { endpoint: subscription?.endpoint }, { timeout: 5000 });
-  } catch {
-    // Clear the browser session even when the network is unavailable.
-  } finally {
-    clearSession();
-    if (subscription) void subscription.unsubscribe().catch(() => {});
+  } catch (error) {
+    if (error.response?.status !== 401) {
+      toast.error("Could not sign out. Check your connection and try again.");
+      return false;
+    }
   }
+  clearSession();
+  if (subscription) void subscription.unsubscribe().catch(() => {});
+  return true;
 }

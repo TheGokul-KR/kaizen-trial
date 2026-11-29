@@ -49,8 +49,7 @@ export default function ManagementDashboard() {
       <header className="flex items-center justify-between gap-4">
         <h1 className="text-2xl font-bold">Management dashboard</h1>
         <button type="button" className="rounded-xl border px-4 py-2" onClick={async () => {
-          await signOut();
-          navigate("/login", { replace: true });
+          if (await signOut()) navigate("/login", { replace: true });
         }}>Sign out</button>
       </header>
       {error && <p role="alert" className="text-red-700">{error}</p>}

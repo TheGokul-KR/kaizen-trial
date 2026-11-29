@@ -354,8 +354,7 @@ export default function HODDashboard() {
   ======================================================= */
 
   const logout = async () => {
-    await signOut();
-    navigate("/login", { replace: true });
+    if (await signOut()) navigate("/login", { replace: true });
   };
 
   const focusSearch = () => {

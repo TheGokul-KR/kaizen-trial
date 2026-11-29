@@ -1,11 +1,13 @@
-import { lazy, Suspense } from "react";import { BrowserRouter, Routes, Route, Navigate } from "react-router-dom";
+import { lazy, Suspense, useEffect, useState } from "react";
+import { BrowserRouter, Routes, Route, Navigate } from "react-router-dom";
 
 import "./pwa";
 import "./index.css";
 import "react-toastify/dist/ReactToastify.css";
 
 import StartupSplash from "./components/StartupSplash";
-import { clearSession } from "./utils/clearSession";
+import api from "./services/api";
+import { clearSession, storeSessionProfile } from "./utils/clearSession";
 import { ToastContainer } from "react-toastify";
 
 // Lazy-load pages so they are downloaded when needed
@@ -45,49 +47,14 @@ const HODTicketDetail = lazy(() => import("./pages/HODTicketDetail"));
 ========================================================= */
 
 const ProtectedRoute = ({ children, allowedRoles = [] }) => {
-  const token = sessionStorage.getItem("token");
   const role = sessionStorage.getItem("role")?.trim().toLowerCase();
-
-  if (!token) {
-    return <Navigate to="/login" replace />;
-  }
-
-  try {
-    const payload = JSON.parse(atob(token.split(".")[1].replace(/-/g, "+").replace(/_/g, "/")));
-
-    if (payload.exp && payload.exp * 1000 < Date.now()) {
-clearSession();
-
-      return <Navigate to="/login" replace />;
-    }
-  } catch {
-clearSession();
-
-    return <Navigate to="/login" replace />;
-  }
-
-  if (
-    allowedRoles.length > 0 &&
-    !allowedRoles
-      .map((item) => item.toLowerCase())
-      .includes(role)
-  ) {
+  if (!role || (allowedRoles.length && !allowedRoles.includes(role))) {
     return <Navigate to="/login" replace />;
   }
 
   return children;
 };
 const getHomeForSession = () => {
-  const token = sessionStorage.getItem("token");
-  if (!token) return null;
-
-  try {
-    const payload = JSON.parse(atob(token.split(".")[1].replace(/-/g, "+").replace(/_/g, "/")));
-    if (payload.exp && payload.exp * 1000 < Date.now()) return null;
-  } catch {
-    return null;
-  }
-
   const role = (sessionStorage.getItem("role") || "").trim().toLowerCase();
   if (role === "hod") return "/hod";
   if (role === "admin") return "/admin";
@@ -105,6 +72,26 @@ const RedirectIfLoggedIn = ({ children }) => {
 ========================================================= */
 
 function App() {
+  const [checkingSession, setCheckingSession] = useState(true);
+
+  useEffect(() => {
+    const request = new AbortController();
+    sessionStorage.removeItem("token");
+    localStorage.removeItem("token");
+    api.get("/auth/session", { signal: request.signal, timeout: 8000 })
+      .then(({ data }) => {
+        if (!request.signal.aborted) storeSessionProfile(data.user);
+      })
+      .catch(() => {
+        if (!request.signal.aborted) clearSession();
+      })
+      .finally(() => {
+        if (!request.signal.aborted) setCheckingSession(false);
+      });
+    return () => request.abort();
+  }, []);
+
+  const loading = <div className="grid min-h-screen place-items-center bg-[#04222a] text-white">Loading KAIZEN…</div>;
   return (
     <BrowserRouter>
       <StartupSplash />
@@ -121,24 +108,8 @@ function App() {
         {/* =====================================================
             PUBLIC
         ===================================================== */}
-<Suspense
-
-  fallback={
-    <div
-      style={{
-        minHeight: "100vh",
-        display: "grid",
-        placeItems: "center",
-        background: "#04222a",
-        color: "#ffffff",
-        fontFamily: "system-ui, sans-serif",
-      }}
-    >
-      Loading...
-    </div>
-  }
->
-  <Routes>
+      <Suspense fallback={loading}>
+        {checkingSession ? loading : <Routes>
         <Route path="/management" element={<ProtectedRoute allowedRoles={["managementadmin"]}><ManagementDashboard /></ProtectedRoute>} />
         <Route
           path="/"
@@ -439,7 +410,7 @@ function App() {
           }
         />
 
-      </Routes>
+        </Routes>}
       </Suspense>
     </BrowserRouter>
   );

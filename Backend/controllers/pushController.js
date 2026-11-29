@@ -1,6 +1,7 @@
 // controllers/pushController.js
 const PushSubscription = require("../models/PushSubscription");
 const { normalizePushEndpoint } = require("../utils/pushEndpoint");
+const { sessionAudience } = require("../utils/session");
 const validKey = (value, bytes) => typeof value === "string" && /^[A-Za-z0-9_-]+={0,2}$/.test(value) && Buffer.from(value, "base64url").length === bytes;
 
 // ── SUBSCRIBE ────────────────────────────────────────────
@@ -30,6 +31,7 @@ exports.subscribe = async (req, res) => {
         endpoint,
         keys: { p256dh: keys.p256dh, auth: keys.auth },
         sessionKey: req.session.key,
+        sessionAudience,
         sessionVersion: req.session.version,
         sessionExpiresAt: req.session.expiresAt,
         userAgent,

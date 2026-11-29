@@ -15,13 +15,8 @@ const api = axios.create({
 
 api.interceptors.request.use(
   (config) => {
-    const token = sessionStorage.getItem("token");
-
-    // Authentication endpoints do not need the JWT.
-    // Protected API requests receive it automatically.
-    if (token && (!config.url?.startsWith("/auth/") || ["/auth/logout", "/auth/change-password"].includes(config.url))) {
-      config.headers = config.headers || {};
-      config.headers.Authorization = `Bearer ${token}`;
+    if (!["get", "head", "options"].includes(config.method)) {
+      config.headers.set("X-Kaizen-Request", "1");
     }
 
     // Allow Axios to set the correct multipart boundary.
@@ -56,10 +51,7 @@ api.interceptors.response.use(
 
     const status = error.response.status;
 
-    console.error(
-      `API ERROR ${status}:`,
-      error.response.data
-    );
+    if (status >= 500) console.error("KAIZEN API error:", status);
 
     /* =====================================================
        AUTHENTICATION FAILURE
@@ -68,7 +60,7 @@ api.interceptors.response.use(
     const url = error.config?.url;
     if (status === 401 && (!url?.startsWith("/auth/") || url === "/auth/change-password")) {
       clearSession();
-      if (window.location.pathname !== "/login") window.location.href = "/login";
+      if (window.location.pathname !== "/login") window.location.replace("/login");
     }
 
     if ([502, 503, 504].includes(status)) {

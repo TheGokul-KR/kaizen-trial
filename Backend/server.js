@@ -5,7 +5,7 @@ const fs = require("fs");
 const http = require("http");
 const { Server } = require("socket.io");
 const mongoose = require("mongoose");
-const { loadSession } = require("./utils/session");
+const { loadSession, readSessionCookie } = require("./utils/session");
 const { serveLegacyAttachment } = require("./utils/ticketMedia");
 const cookieParser = require("cookie-parser");
 const pushRoutes = require("./routes/pushRoutes");
@@ -16,12 +16,14 @@ const {
 require("dotenv").config();
 const serveTrialWebsite = process.env.KAIZEN_TRIAL_WEB === "1";
 if (serveTrialWebsite && process.env.RENDER_EXTERNAL_URL) {
-  process.env.FRONTEND_URL ||= process.env.RENDER_EXTERNAL_URL;
+  process.env.FRONTEND_URL = process.env.RENDER_EXTERNAL_URL;
 }
 require("./db");
 
 const app = express();
 const server = http.createServer(app);
+const parseCookies = cookieParser();
+app.disable("x-powered-by");
 
 // ============================================================
 // CONFIGURATION
@@ -31,12 +33,11 @@ app.set("trust proxy", 1);
 
 const PORT = process.env.PORT || 3000;
 
-const allowedOrigins = [
-  "http://localhost:5173",
-  "http://localhost:5174",
-  "http://localhost:4173",
-  process.env.FRONTEND_URL,
-].filter(Boolean);
+const developmentOrigins = process.env.NODE_ENV === "production" ? [] : [
+  "http://localhost:5173", "http://localhost:5174", "http://localhost:4173",
+];
+const allowedOrigins = [...developmentOrigins, process.env.FRONTEND_URL].filter(Boolean);
+const isAllowedOrigin = (origin) => origin === undefined || allowedOrigins.includes(origin);
 // ============================================================
 // CORS
 // ============================================================
@@ -44,13 +45,7 @@ const allowedOrigins = [
 app.use(
   cors({
     origin: function (origin, callback) {
-      // Allow requests without an Origin header
-      // such as Postman/server-side requests.
-      if (!origin) {
-        return callback(null, true);
-      }
-
-      if (allowedOrigins.includes(origin)) {
+      if (isAllowedOrigin(origin)) {
         return callback(null, true);
       }
 
@@ -69,7 +64,7 @@ app.use(
 
 app.use(express.json({ limit: "10mb" }));
 app.use(express.urlencoded({ extended: true, limit: "10mb" }));
-app.use(cookieParser());
+app.use(parseCookies);
 
 // ============================================================
 // UPLOAD DIRECTORY
@@ -118,6 +113,14 @@ const complaintRoutes = require("./routes/complaint");
 const adminRoutes = require("./routes/adminRoutes");
 const managementMessageRoutes = require("./routes/managementMessageRoutes");
 
+app.use("/api", (req, res, next) => {
+  res.set("Cache-Control", "no-store");
+  if (!["GET", "HEAD", "OPTIONS"].includes(req.method) && req.get("X-Kaizen-Request") !== "1") {
+    return res.status(403).json({ message: "Open KAIZEN to make this change." });
+  }
+  next();
+});
+
 app.use("/api/auth", authRoutes);
 app.use("/api/complaints", complaintRoutes);
 app.use("/api/admin", adminRoutes);
@@ -132,7 +135,9 @@ const io = new Server(server, {
     origin: allowedOrigins,
     credentials: true,
   },
+  allowRequest: (req, callback) => callback(null, isAllowedOrigin(req.headers.origin)),
 });
+io.engine.use(parseCookies);
 
 // Make Socket.IO accessible to controllers if needed
 app.set("io", io);
@@ -179,10 +184,11 @@ setTimeout(() => {
 
 io.use(async (socket, next) => {
   try {
-    const token = socket.handshake.auth?.token;
+    const token = readSessionCookie(socket.request);
     const session = token && await loadSession(token);
     if (!session) return next(new Error("Authentication required"));
     socket.data.token = token;
+    socket.data.sessionKey = session.key;
     socket.data.userId = session.user.id;
     socket.data.expiresAt = session.expiresAt.getTime();
     next();
@@ -192,7 +198,7 @@ io.use(async (socket, next) => {
 });
 
 io.on("connection", (socket) => {
-  socket.join(["user:" + socket.data.userId, "ticket-updates"]);
+  socket.join(["user:" + socket.data.userId, "session:" + socket.data.sessionKey, "ticket-updates"]);
   const expiry = setTimeout(() => socket.disconnect(true), Math.max(0, socket.data.expiresAt - Date.now()));
   socket.once("disconnect", () => clearTimeout(expiry));
 });
@@ -200,15 +206,17 @@ app.use("/api/push", pushRoutes);
 
 if (serveTrialWebsite) {
   const webDir = path.resolve(__dirname, "../Frontend/hostel-frontend/dist");
-  const fingerprint = process.env.KAIZEN_ANDROID_FINGERPRINT?.trim() || "";
-  if (/^(?:[0-9a-f]{64}|(?:[0-9a-f]{2}:){31}[0-9a-f]{2})$/i.test(fingerprint)) {
-    const certificate = fingerprint.replace(/:/g, "").toUpperCase().match(/.{2}/g).join(":");
+  const fingerprints = [process.env.KAIZEN_ANDROID_FINGERPRINT, process.env.KAIZEN_PLAY_FINGERPRINT]
+    .map(value => value?.trim())
+    .filter(value => /^(?:[0-9a-f]{64}|(?:[0-9a-f]{2}:){31}[0-9a-f]{2})$/i.test(value || ""))
+    .map(value => value.replace(/:/g, "").toUpperCase().match(/.{2}/g).join(":"));
+  if (fingerprints.length) {
     app.get("/.well-known/assetlinks.json", (_req, res) => res.json([{
       relation: ["delegate_permission/common.handle_all_urls"],
       target: {
         namespace: "android_app",
         package_name: "com.kaizen.iiet.trial",
-        sha256_cert_fingerprints: [certificate],
+        sha256_cert_fingerprints: [...new Set(fingerprints)],
       },
     }]));
   }

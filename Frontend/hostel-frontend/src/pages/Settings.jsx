@@ -1,4 +1,5 @@
 import { signOut } from "../services/sessionActions";
+import { clearSession } from "../utils/clearSession";
 import { useEffect, useMemo, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
@@ -151,27 +152,22 @@ export default function Settings({ role }) {
 
     if (!form.currentPassword || !form.newPassword || !form.confirmPassword)
       return fail("Complete all password fields.");
-    if (form.newPassword.length < 6)
-      return fail("Your new password must contain at least 6 characters.");
+    if (form.newPassword.length < 12)
+      return fail("Your new password must contain at least 12 characters.");
     if (form.newPassword !== form.confirmPassword)
       return fail("The new passwords do not match.");
     if (form.currentPassword === form.newPassword)
       return fail("Your new password must be different from your current password.");
 
-    const token = sessionStorage.getItem("token");
-    if (!token) return fail("Your session is missing. Please sign in again.");
-
     setSaving(true);
     try {
-      const response = await api.post("/auth/change-password", form, {
-        headers: { Authorization: `Bearer ${token}` },
-      });
+      const response = await api.post("/auth/change-password", form);
       setFeedback({
         type: "success",
         message: response.data?.message || "Password changed successfully.",
       });
       setForm(emptyForm);
-      await signOut();
+      clearSession();
       navigate("/login", { replace: true });
     } catch (error) {
       fail(
@@ -184,8 +180,7 @@ export default function Settings({ role }) {
   };
 
   const handleLogout = async () => {
-    await signOut();
-    navigate("/login", { replace: true });
+    if (await signOut()) navigate("/login", { replace: true });
   };
 
   const panels = {

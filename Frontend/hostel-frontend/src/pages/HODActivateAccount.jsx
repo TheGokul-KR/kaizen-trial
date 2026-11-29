@@ -81,8 +81,8 @@ function HODActivateAccount() {
       return;
     }
 
-    if (password.length < 8) {
-      setError("Password must contain at least 8 characters.");
+    if (password.length < 12) {
+      setError("Password must contain at least 12 characters.");
       return;
     }
 
@@ -379,7 +379,7 @@ function HODActivateAccount() {
             {/* Password requirement */}
 
             <p className="text-xs text-[#89939D]">
-              Password must contain at least 8 characters.
+              Password must contain at least 12 characters.
             </p>
 
             {/* Activate */}

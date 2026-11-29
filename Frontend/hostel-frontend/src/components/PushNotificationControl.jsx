@@ -79,7 +79,7 @@ export default function PushNotificationControl({
         )}
       </button>
 
-      {showDiagnostics && enabled && (
+      {showDiagnostics && enabled && import.meta.env.DEV && (
         <button
           type="button"
           onClick={handleTestPush}

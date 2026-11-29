@@ -77,8 +77,8 @@ const TechnicianActivateAccount = () => {
       return;
     }
 
-    if (newPassword.length < 6) {
-      setError("Password must contain at least 6 characters.");
+    if (newPassword.length < 12) {
+      setError("Password must contain at least 12 characters.");
       return;
     }
 
@@ -306,7 +306,7 @@ const TechnicianActivateAccount = () => {
                 </div>
 
                 <p className="mt-1.5 text-xs text-slate-500">
-                  Password must contain at least 6 characters.
+                  Password must contain at least 12 characters.
                 </p>
               </div>
 

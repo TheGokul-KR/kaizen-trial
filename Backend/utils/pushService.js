@@ -5,6 +5,7 @@ const User = require("../models/User");
 const RevokedSession = require("../models/RevokedSession");
 const { hasAdminPermission } = require("./adminAccess");
 const { normalizePushEndpoint } = require("./pushEndpoint");
+const { sessionAudience } = require("./session");
 
 async function sendToSubscription(sub, payload) {
   const endpoint = normalizePushEndpoint(sub.endpoint);
@@ -40,7 +41,7 @@ async function sendPushToUsers(userIds, payload) {
     const eligible = new Map(users.filter(user => user.role !== "Admin" || hasAdminPermission(user, "tickets.view"))
       .map(user => [String(user._id), user]));
     const subscriptions = await PushSubscription.find({
-      userId: { $in: [...eligible.keys()] }, sessionExpiresAt: { $gt: new Date() },
+      userId: { $in: [...eligible.keys()] }, sessionAudience, sessionExpiresAt: { $gt: new Date() },
     }).lean();
     const revoked = new Set((await RevokedSession.find({ _id: { $in: subscriptions.map(sub => sub.sessionKey) } }).lean()).map(session => session._id));
     const current = subscriptions.filter(sub => {

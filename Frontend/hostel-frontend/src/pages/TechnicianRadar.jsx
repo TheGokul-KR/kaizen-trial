@@ -66,9 +66,8 @@ function TechnicianRadar() {
   const reduce = useReducedMotion();
 
   useEffect(() => {
-    const token = sessionStorage.getItem("token");
     const role = sessionStorage.getItem("role")?.toLowerCase();
-    if (!token || role !== "technician") navigate("/", { replace: true });
+    if (role !== "technician") navigate("/", { replace: true });
   }, [navigate]);
 
   useEffect(() => {

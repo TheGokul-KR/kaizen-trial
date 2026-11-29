@@ -1,21 +1,12 @@
-const { loadSession } = require("../utils/session");
+const { loadSession, readSessionCookie } = require("../utils/session");
 
 module.exports = function auth(allowedRoles = [], options = {}) {
   return async function (req, res, next) {
     try {
-      const authHeader = req.headers.authorization;
-
-      if (!authHeader || !authHeader.startsWith("Bearer ")) {
-        return res.status(401).json({
-          message: "No token provided",
-        });
-      }
-
-      const token = authHeader.split(" ")[1];
-
+      const token = readSessionCookie(req);
       if (!token) {
         return res.status(401).json({
-          message: "No token provided",
+          message: "Sign in to continue.",
         });
       }
 

@@ -1,12 +1,11 @@
 require("dotenv").config();
 
 const crypto = require("crypto");
-const jwt = require("jsonwebtoken");
 
 const User = require("../models/User");
 const bcrypt = require("bcryptjs");
 const PushSubscription = require("../models/PushSubscription");
-const { hash, revokeSession, sessionVersionFilter } = require("../utils/session");
+const { hash, revokeSession, sessionVersionFilter, issueSession, clearSessionCookie } = require("../utils/session");
 
 const {
   sendEmail,
@@ -28,7 +27,8 @@ const randomToken = () => crypto.randomBytes(32).toString("hex");
 const codeDigest = (challenge, code) => crypto.createHmac("sha256", process.env.JWT_SECRET)
   .update("password-reset:" + challenge + ":" + code).digest("hex");
 const validPassword = (password) => typeof password === "string" &&
-  password.length >= 6 && Buffer.byteLength(password, "utf8") <= 72;
+  password.length >= 12 && Buffer.byteLength(password, "utf8") <= 72;
+const passwordPolicyMessage = "Use at least 12 characters and at most 72 bytes for the password.";
 
 const invalidCredentials = (res) => res.status(401).json({ message: "Invalid credentials" });
 const resetRequestReceived = (res) => res.json({ message: "If the account exists, an OTP has been sent" });
@@ -44,29 +44,6 @@ const hashActivationToken = (token) =>
     .createHash("sha256")
     .update(token)
     .digest("hex");
-
-const createToken = (user) => {
-  if (!process.env.JWT_SECRET) {
-    throw new Error("JWT_SECRET is not configured");
-  }
-
-  return jwt.sign(
-    {
-      id: user._id.toString(),
-      userId: user._id.toString(),
-      role: user.role,
-      adminLevel: user.adminLevel || null,
-      department: user.department || null,
-      techId: user.techId || null,
-      version: user.sessionVersion || 0,
-    },
-    process.env.JWT_SECRET,
-    {
-      expiresIn: "7d",
-      jwtid: crypto.randomUUID(),
-    }
-  );
-};
 
 const getUserResponse = (user) => ({
   id: user._id,
@@ -118,16 +95,20 @@ exports.login = async (req, res) => {
       { $set: { lastLogin: new Date() } });
     if (!result.matchedCount) return invalidCredentials(res);
 
-    res.set("Cache-Control", "no-store");
-    return res.json({ message: "Login successful", token: createToken(user), user: getUserResponse(user) });
+    issueSession(res, user);
+    return res.json({ message: "Login successful", user: getUserResponse(user) });
   } catch (error) {
     console.error("Login failed:", error.message);
     return res.status(500).json({ message: "Login failed" });
   }
 };
 
+exports.getSession = (req, res) => res.json({ user: getUserResponse(req.user) });
+
 exports.logout = async (req, res) => {
   await revokeSession(req.session);
+  clearSessionCookie(res);
+  req.app.get("io")?.in("session:" + req.session.key).disconnectSockets(true);
   const endpoint = req.body?.endpoint;
   if (typeof endpoint === "string") {
     await PushSubscription.deleteOne({ userId: req.user.id, endpoint, sessionKey: req.session.key });
@@ -160,10 +141,10 @@ exports.activateHODAccount = async (req, res) => {
       });
     }
 
-    if (String(newPassword).length < 6) {
+    if (!validPassword(newPassword)) {
       return res.status(400).json({
         message:
-          "Password must contain at least 6 characters",
+          passwordPolicyMessage,
       });
     }
 
@@ -314,10 +295,10 @@ exports.activateTechnicianAccount = async (req, res) => {
       });
     }
 
-    if (String(newPassword).length < 6) {
+    if (!validPassword(newPassword)) {
       return res.status(400).json({
         message:
-          "Password must contain at least 6 characters",
+          passwordPolicyMessage,
       });
     }
 
@@ -471,10 +452,10 @@ exports.activateManagementAdminAccount = async (
       });
     }
 
-    if (String(newPassword).length < 6) {
+    if (!validPassword(newPassword)) {
       return res.status(400).json({
         message:
-          "Password must contain at least 6 characters",
+          passwordPolicyMessage,
       });
     }
 
@@ -624,9 +605,9 @@ exports.activateAdminAccount = async (req, res) => {
       });
     }
 
-    if (String(newPassword).length < 6) {
+    if (!validPassword(newPassword)) {
       return res.status(400).json({
-        message: "Password must contain at least 6 characters",
+        message: passwordPolicyMessage,
       });
     }
 
@@ -791,7 +772,7 @@ exports.resetPassword = async (req, res) => {
     return expiredReset(res);
   }
   if (!validPassword(newPassword)) {
-    return res.status(400).json({ message: "Use at least 6 characters and at most 72 bytes for the password." });
+    return res.status(400).json({ message: passwordPolicyMessage });
   }
 
   const filter = {
@@ -814,8 +795,9 @@ exports.resetPassword = async (req, res) => {
 
 exports.changePassword = async (req, res) => {
   const { currentPassword, newPassword, confirmPassword } = req.body || {};
-  if (typeof currentPassword !== "string" || !validPassword(newPassword) || newPassword !== confirmPassword) {
-    return res.status(400).json({ message: "Enter the current password and a matching new password of 6 characters to 72 bytes." });
+  if (typeof currentPassword !== "string" || Buffer.byteLength(currentPassword) > 72 ||
+      !validPassword(newPassword) || newPassword !== confirmPassword) {
+    return res.status(400).json({ message: "Enter the current password and a matching new password. " + passwordPolicyMessage });
   }
   if (currentPassword === newPassword) {
     return res.status(400).json({ message: "Your new password must differ from your current password." });
@@ -831,5 +813,6 @@ exports.changePassword = async (req, res) => {
     { $set: { password: await bcrypt.hash(newPassword, 10) }, $unset: { passwordReset: 1 }, $inc: { sessionVersion: 1 } }
   );
   if (!result.modifiedCount) return res.status(409).json({ message: "The account changed. Please sign in again." });
+  clearSessionCookie(res);
   return res.json({ message: "Password changed. Please sign in again." });
 };

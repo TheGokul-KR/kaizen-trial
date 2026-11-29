@@ -4,6 +4,7 @@ import { motion, AnimatePresence } from "framer-motion";
 
 import { Lock, User, ArrowRight, Loader2, Eye, EyeOff } from "lucide-react";
 import api from "../services/api";
+import { storeSessionProfile } from "../utils/clearSession";
 
 import AuthShell, {
   BackLink,
@@ -47,18 +48,15 @@ function Login() {
         password,
       });
 
-      if (!res.data?.token || !res.data?.user) {
+      if (!res.data?.user?.id) {
         throw new Error("Authentication failed");
       }
 
-      const { token, user } = res.data;
+      const { user } = res.data;
 
       const role = String(user.role || "").trim().toLowerCase();
 
-      /* SAVE ONLY V2 USER INFORMATION */
-
-      // The existing V2 authentication uses a 7-day JWT.
-      sessionStorage.setItem("token", token);
+      storeSessionProfile(user);
 
       if (rememberMe) {
         localStorage.setItem("iiet_remember_me", "true");
@@ -67,15 +65,6 @@ function Login() {
         localStorage.removeItem("iiet_remember_me");
         localStorage.removeItem("iiet_remembered_identifier");
       }
-
-      sessionStorage.setItem("userId", user.id || user._id || "");
-      sessionStorage.setItem("role", user.role || "");
-      sessionStorage.setItem("name", user.name || "");
-      sessionStorage.setItem("email", user.email || "");
-      sessionStorage.setItem("department", user.department || "");
-      sessionStorage.setItem("adminLevel", user.adminLevel || "");
-      sessionStorage.setItem("techId", user.techId || "");
-      sessionStorage.setItem("phone", user.phone || "");
 
       /* Remove old V1 values if they still exist from previous testing. */
       localStorage.removeItem("regNo");
@@ -96,8 +85,6 @@ function Login() {
         throw new Error("Unknown user role");
       }
     } catch (err) {
-      console.error("Login error:", err);
-
       setStatus("error");
 
       const backendMessage =

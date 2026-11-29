@@ -8,3 +8,11 @@ export function clearSession() {
     localStorage.removeItem(key);
   }
 }
+
+export function storeSessionProfile(user) {
+  if (sessionStorage.getItem("userId") !== String(user.id)) clearSession();
+  sessionStorage.setItem("userId", String(user.id));
+  for (const key of ["role", "name", "email", "department", "adminLevel", "techId", "phone", "designation"]) {
+    sessionStorage.setItem(key, user[key] || "");
+  }
+}

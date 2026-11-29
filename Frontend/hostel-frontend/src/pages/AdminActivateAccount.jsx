@@ -79,8 +79,8 @@ export default function AdminActivateAccount() {
       return;
     }
 
-    if (password.length < 6) {
-      toast.error("Password must contain at least 6 characters.");
+    if (password.length < 12) {
+      toast.error("Password must contain at least 12 characters.");
       return;
     }
 
@@ -226,7 +226,7 @@ export default function AdminActivateAccount() {
                   onChange={(event) => setPassword(event.target.value)}
                   placeholder="Enter your password"
                   autoComplete="new-password"
-                  minLength={6}
+                  minLength={12}
                   required
                   disabled={activating}
                   className="w-full rounded-xl border border-white/10 bg-slate-950 py-3 pl-11 pr-12 text-white outline-none transition placeholder:text-slate-600 focus:border-emerald-400"
@@ -247,7 +247,7 @@ export default function AdminActivateAccount() {
               </div>
 
               <p className="mt-2 text-xs text-slate-500">
-                Use at least 6 characters.
+                Use at least 12 characters.
               </p>
             </div>
 
@@ -271,7 +271,7 @@ export default function AdminActivateAccount() {
                   }
                   placeholder="Re-enter your password"
                   autoComplete="new-password"
-                  minLength={6}
+                  minLength={12}
                   required
                   disabled={activating}
                   className="w-full rounded-xl border border-white/10 bg-slate-950 py-3 pl-11 pr-12 text-white outline-none transition placeholder:text-slate-600 focus:border-emerald-400"

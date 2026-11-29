@@ -187,29 +187,8 @@ const [draftSaving, setDraftSaving] = useState(false);
   const [error, setError] = useState("");
 
   const isClassroom = form.issueType === "Classroom";
-  const draftId = useMemo(() => {
-  const token = sessionStorage.getItem("token");
-
-  let userId = "unknown-user";
-
-  try {
-    if (token) {
-      const payload = token.split(".")[1];
-      const normalized = payload
-        .replace(/-/g, "+")
-        .replace(/_/g, "/");
-
-      const decoded = atob(normalized);
-      const claims = JSON.parse(decoded);
-
-      userId = claims.sub || claims.id || claims._id || "unknown-user";
-    }
-  } catch (error) {
-    console.warn("Unable to identify HOD draft owner:", error);
-  }
-
-  return `hod-create-${department.toLowerCase()}-${userId}`;
-}, [department]);
+  const userId = sessionStorage.getItem("userId") || "unknown-user";
+  const draftId = `hod-create-${department.toLowerCase()}-${userId}`;
   // Load any saved draft before allowing autosave.
 useEffect(() => {
   if (isEditMode) {

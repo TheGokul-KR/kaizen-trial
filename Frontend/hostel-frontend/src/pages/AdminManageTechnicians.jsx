@@ -104,9 +104,7 @@ useEffect(() => {
   /* ================= AUTH ================= */
 
   useEffect(() => {
-    const token = sessionStorage.getItem("token");
-
-    if (!token || role !== "admin") {
+    if (role !== "admin") {
       navigate("/", { replace: true });
     }
   }, [navigate, role]);

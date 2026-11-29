@@ -285,8 +285,7 @@ function TechnicianDashboard() {
   const navigate = useNavigate();
 
   const handleLogout = async () => {
-    await signOut();
-    navigate("/login", { replace: true });
+    if (await signOut()) navigate("/login", { replace: true });
   };
 
   const fetchComplaints = async () => {

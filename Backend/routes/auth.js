@@ -10,6 +10,7 @@ const authRateLimit = require("../middleware/authRateLimit");
 // ============================================================
 
 router.post("/login", authRateLimit("login", 80, 15), controller.login);
+router.get("/session", auth(), controller.getSession);
 router.post("/logout", auth(), controller.logout);
 
 // ============================================================
