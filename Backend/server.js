@@ -24,6 +24,14 @@ const app = express();
 const server = http.createServer(app);
 const parseCookies = cookieParser();
 app.disable("x-powered-by");
+app.use((_req, res, next) => {
+  res.set({
+    "Referrer-Policy": "no-referrer",
+    "X-Content-Type-Options": "nosniff",
+  });
+  if (process.env.NODE_ENV === "production") res.set("Strict-Transport-Security", "max-age=31536000");
+  next();
+});
 
 // ============================================================
 // CONFIGURATION
@@ -226,9 +234,7 @@ if (serveTrialWebsite) {
     const reservedPath = /^\/(?:api|uploads|socket\.io|health|live|\.well-known)(?:\/|$)/i;
     if (reservedPath.test(req.path)) return next();
     res.set({
-      "Content-Security-Policy": "script-src 'self'; object-src 'none'; base-uri 'self'; frame-ancestors 'none'",
-      "Referrer-Policy": "no-referrer",
-      "X-Content-Type-Options": "nosniff",
+      "Content-Security-Policy": "script-src 'self'; object-src 'none'; base-uri 'self'; frame-ancestors 'none'; frame-src 'none'; form-action 'self'",
     });
     return staticWebsite(req, res, (error) => {
       if (error) return next(error);
@@ -255,8 +261,6 @@ app.use((req, res) => {
 // ============================================================
 
 app.use((err, req, res, next) => {
-  console.error("GLOBAL ERROR:", err);
-
   if (err.message === "Not allowed by CORS") {
     return res.status(403).json({
       message: "CORS origin not allowed",
@@ -264,6 +268,7 @@ app.use((err, req, res, next) => {
   }
 
   const status = Number.isInteger(err.status) && err.status >= 400 && err.status < 500 ? err.status : 500;
+  if (status === 500) console.error("Unhandled request error:", err.name);
   return res.status(status).json({ message: status === 500 ? "Internal server error" : "Invalid request" });
 });
 

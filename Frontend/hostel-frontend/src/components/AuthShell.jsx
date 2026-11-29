@@ -11,6 +11,7 @@ import {
   Wrench,
 } from "lucide-react";
 import BrandBar from "./BrandBar";
+import { isAndroidApp } from "../utils/androidApp";
 
 /* =========================================================
    SHARED AUTH SHELL  (Login, Forgot password, Reset password)
@@ -189,9 +190,11 @@ export default function AuthShell({ headline, sub, children }) {
             </motion.p>
           )}
 
-          <motion.div variants={item} className="mt-3 sm:mt-8">
-            <LifecycleDiagram />
-          </motion.div>
+          {!isAndroidApp && (
+            <motion.div variants={item} className="mt-3 sm:mt-8">
+              <LifecycleDiagram />
+            </motion.div>
+          )}
         </motion.div>
       </section>
 

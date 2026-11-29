@@ -295,8 +295,9 @@ export default function AdminComplaints() {
       .replace(/'/g, "&#039;");
 
   const downloadReportPDF = async () => {
-    const reportWindow = window.open("", "_blank", "width=1200,height=800");
-    if (!reportWindow) { window.alert("Please allow pop-ups for the PDF report."); return; }
+    const nativePrinter = window.KaizenReport;
+    const reportWindow = nativePrinter ? null : window.open("", "_blank", "width=1200,height=800");
+    if (!nativePrinter && !reportWindow) { window.alert("Please allow pop-ups for the PDF report."); return; }
     setReportBusy(true);
     const reportTickets = [];
     try {
@@ -309,7 +310,7 @@ export default function AdminComplaints() {
       }
       if (!reportTickets.length) throw new Error("No tickets are available for the selected dates.");
     } catch (error) {
-      reportWindow.close();
+      reportWindow?.close();
       window.alert(error.response?.data?.message || error.message || "Could not prepare the report.");
       setReportBusy(false);
       return;
@@ -405,6 +406,15 @@ export default function AdminComplaints() {
       </html>
     `;
 
+    if (nativePrinter) {
+      nativePrinter.postMessage(html);
+      setReportBusy(false);
+      return;
+    }
+    if (reportWindow.closed) {
+      setReportBusy(false);
+      return;
+    }
     reportWindow.document.open();
     reportWindow.document.write(html);
     reportWindow.document.close();

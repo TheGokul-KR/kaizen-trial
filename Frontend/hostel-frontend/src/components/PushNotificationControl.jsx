@@ -2,8 +2,14 @@
 import { Bell, BellRing, LoaderCircle, Send } from "lucide-react";
 import { usePushNotification } from "../hooks/usePushNotification";
 import { useState } from "react";
+import { isAndroidApp } from "../utils/androidApp";
 
-export default function PushNotificationControl({
+export default function PushNotificationControl(props) {
+  if (isAndroidApp) return null;
+  return <BrowserPushControl {...props} />;
+}
+
+function BrowserPushControl({
   showDiagnostics = false,
 }) {
   const {
