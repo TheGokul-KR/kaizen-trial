@@ -19,21 +19,9 @@ import BrandBar from "../components/BrandBar";
 const FONT = "'DM Sans', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', sans-serif";
 
 const css = `
-@keyframes wcShift{0%,100%{background-position:0% 50%}50%{background-position:100% 50%}}
-@keyframes wcFloat{0%,100%{transform:translate3d(0,0,0)}50%{transform:translate3d(20px,-15px,0)}}
-@keyframes wcSpin{to{transform:rotate(360deg)}}
-@keyframes wcShimmer{0%{transform:translateX(-130%) skewX(-12deg)}100%{transform:translateX(420%) skewX(-12deg)}}
-@keyframes wcTwinkle{0%,100%{opacity:.15;transform:scale(.8)}50%{opacity:.85;transform:scale(1.2)}}
 @keyframes wcPing{0%{transform:scale(1);opacity:.7}100%{transform:scale(1.9);opacity:0}}
-.wc-bg{background-size:220% 220%;animation:wcShift 18s ease-in-out infinite}
-.wc-float{animation:wcFloat 20s ease-in-out infinite}
-.wc-spin{animation:wcSpin 32s linear infinite}
-.wc-shimmer{animation:wcShimmer 11s ease-in-out infinite}
-.wc-twinkle{animation:wcTwinkle 4s ease-in-out infinite}
-.wc-ping{animation:wcPing 1.8s ease-out infinite}
+.wc-ping{animation:wcPing .65s ease-out both}
 .wc-page{-webkit-text-size-adjust:100%;text-size-adjust:100%}
-@media (max-width:640px){.wc-bg{background-size:160% 160%}.wc-float{animation-duration:28s}}
-@media (prefers-reduced-motion:reduce){.wc-bg,.wc-float,.wc-spin,.wc-shimmer,.wc-twinkle,.wc-ping{animation:none!important}}
 `;
 
 const STEPS = [
@@ -63,20 +51,17 @@ const DEVS = [
 ];
 
 function Track({ reduce }) {
-  const [step, setStep] = useState(reduce ? STEPS.length - 1 : 0);
+  const [currentStep, setStep] = useState(0);
+  const lastStep = STEPS.length - 1;
+  const step = reduce ? lastStep : currentStep;
 
   useEffect(() => {
-    if (reduce) return undefined;
+    if (reduce || currentStep >= lastStep) return;
 
-    const id = setInterval(
-      () => setStep((current) => (current + 1) % STEPS.length),
-      1500
-    );
+    const id = setTimeout(() => setStep(currentStep + 1), 1000);
 
-    return () => clearInterval(id);
-  }, [reduce]);
-
-  const pct = (step / (STEPS.length - 1)) * 100;
+    return () => clearTimeout(id);
+  }, [reduce, currentStep, lastStep]);
 
   return (
     <div
@@ -87,8 +72,8 @@ function Track({ reduce }) {
       <div className="relative mx-5 h-[84px] sm:mx-7 sm:h-[92px]">
         <div className="absolute left-0 right-0 top-[19px] h-[3px] rounded-full bg-white/25 sm:top-[22px]" />
         <div
-          className="absolute left-0 top-[19px] h-[3px] rounded-full bg-[#ffd166] sm:top-[22px]"
-          style={{ width: `${pct}%`, transition: "width .8s ease" }}
+          className="absolute inset-x-0 top-[19px] h-[3px] origin-left rounded-full bg-[#ffd166] transition-transform duration-500 motion-reduce:transition-none sm:top-[22px]"
+          style={{ transform: `scaleX(${step / lastStep})` }}
         />
 
         {STEPS.map(({ label, role, Icon }, index) => (
@@ -102,7 +87,7 @@ function Track({ reduce }) {
                 <span className="wc-ping absolute inset-0 rounded-full border-2 border-[#ffd166]" />
               )}
               <span
-                className={`relative flex h-full w-full items-center justify-center rounded-full border-2 transition-all duration-500 ${
+                className={`relative flex h-full w-full items-center justify-center rounded-full border-2 transition-colors duration-300 motion-reduce:transition-none ${
                   index <= step
                     ? "border-[#ffd166] bg-[#ffd166] text-[#2b2000]"
                     : "border-white/40 bg-[#0b6b78] text-white/80"
@@ -162,20 +147,18 @@ export default function WelcomePage() {
 
   return (
     <div
-      className="wc-page wc-bg relative isolate flex min-h-[100dvh] flex-col overflow-x-clip bg-gradient-to-br from-[#0a5f6b] via-[#0b7f8c] to-[#17a9b8] text-white"
+      className="wc-page relative isolate flex min-h-[100dvh] flex-col overflow-x-clip bg-gradient-to-br from-[#0a5f6b] via-[#0b7f8c] to-[#17a9b8] text-white"
       style={{ fontFamily: FONT }}
     >
       <style>{css}</style>
 
       {/* Background decorations */}
       <div className="pointer-events-none absolute inset-0 -z-10 overflow-hidden" aria-hidden="true">
-        <div className="wc-shimmer absolute inset-y-0 left-0 w-1/5 bg-gradient-to-r from-transparent via-white/10 to-transparent" />
-        <div className="wc-float absolute -right-24 -top-24 h-[280px] w-[280px] rounded-full bg-white/10 blur-[80px] sm:h-[420px] sm:w-[420px]" />
-        <div className="wc-float absolute -bottom-24 -left-24 h-[260px] w-[260px] rounded-full bg-[#1fbfc4]/25 blur-[80px] sm:h-[380px] sm:w-[380px]" style={{ animationDelay: "-9s" }} />
-        <Settings className="wc-spin absolute -bottom-12 right-[-45px] text-white/[0.06] sm:right-[8%]" size={200} strokeWidth={1} />
-        <Settings className="wc-spin absolute left-[4%] top-[34%] hidden text-white/[0.06] md:block" size={140} strokeWidth={1} style={{ animationDirection: "reverse" }} />
-        {[["8%", "14%", "0s"], ["52%", "10%", "1.3s"], ["90%", "46%", "2.2s"], ["22%", "82%", "3s"]].map(([l, t, d]) => (
-          <span key={d} className="wc-twinkle absolute h-1.5 w-1.5 rounded-full bg-white" style={{ left: l, top: t, animationDelay: d }} />
+        <div className="absolute inset-0 bg-[radial-gradient(ellipse_at_top_right,rgba(255,255,255,.12),transparent_45%),radial-gradient(ellipse_at_bottom_left,rgba(31,191,196,.3),transparent_50%)]" />
+        <Settings className="absolute -bottom-12 right-[-45px] text-white/[0.06] sm:right-[8%]" size={200} strokeWidth={1} />
+        <Settings className="absolute left-[4%] top-[34%] hidden text-white/[0.06] md:block" size={140} strokeWidth={1} />
+        {[["8%", "14%"], ["52%", "10%"], ["90%", "46%"], ["22%", "82%"]].map(([left, top]) => (
+          <span key={left} className="absolute h-1.5 w-1.5 rounded-full bg-white/35" style={{ left, top }} />
         ))}
       </div>
 

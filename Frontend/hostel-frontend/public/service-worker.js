@@ -1,4 +1,4 @@
-const CACHE_NAME = "kaizen-maintenance-v7";
+const CACHE_NAME = "kaizen-maintenance-v8";
 const STATIC_ASSETS = [
   "/",
   "/manifest.json",

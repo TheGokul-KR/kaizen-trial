@@ -35,11 +35,11 @@ export function useAuthMotion() {
     reduce,
     container: {
       hidden: {},
-      show: { transition: { staggerChildren: reduce ? 0 : 0.07, delayChildren: reduce ? 0 : 0.25 } },
+      show: { transition: { staggerChildren: reduce ? 0 : 0.045 } },
     },
     item: {
       hidden: reduce ? { opacity: 1 } : { opacity: 0, y: 14 },
-      show: { opacity: 1, y: 0, transition: { duration: 0.45, ease: [0.16, 1, 0.3, 1] } },
+      show: { opacity: 1, y: 0, transition: { duration: reduce ? 0 : 0.28, ease: [0.16, 1, 0.3, 1] } },
     },
   };
 }
@@ -64,15 +64,15 @@ export function Notice({ type, children }) {
   return (
     <motion.div
       role="alert"
-      initial={{ opacity: 0, y: -6, scale: 0.98 }}
+      initial={reduce ? false : { opacity: 0, y: -6, scale: 0.98 }}
       animate={{
         opacity: 1,
         y: 0,
         scale: 1,
         x: !ok && !reduce ? [0, -8, 8, -5, 5, 0] : 0,
       }}
-      exit={{ opacity: 0, y: -6 }}
-      transition={{ duration: 0.4 }}
+      exit={reduce ? { opacity: 0 } : { opacity: 0, y: -6 }}
+      transition={{ duration: reduce ? 0 : 0.3 }}
       className={`mt-3 sm:mt-5 flex items-start gap-3 rounded-2xl px-4 py-3 sm:py-3.5 text-sm font-medium ${
         ok ? "bg-[#E8F7EF] text-[#1C5E39]" : "bg-[#FFF0F0] text-[#A33B3B]"
       }`}
@@ -99,24 +99,10 @@ const X = [45, 135, 225, 315];
 const PATH = "M45 45 C75 15 105 75 135 45 C165 15 195 75 225 45 C255 15 285 75 315 45";
 
 const css = `
-@keyframes iiet-ping{0%{transform:scale(1);opacity:.9}35%,100%{transform:scale(2);opacity:0}}
-@keyframes iiet-flow{to{stroke-dashoffset:-20}}
-@keyframes kzSweep{to{left:160%}}
-@keyframes kzFloat{0%,100%{transform:translate3d(0,0,0)}50%{transform:translate3d(18px,-14px,0)}}
-@keyframes kzSpin{to{transform:rotate(360deg)}}
-@keyframes kzShimmer{0%{transform:translateX(-130%) skewX(-12deg)}100%{transform:translateX(330%) skewX(-12deg)}}
-@keyframes kzTwinkle{0%,100%{opacity:.15;transform:scale(.8)}50%{opacity:.8;transform:scale(1.2)}}
-.iiet-ring{transform-box:fill-box;transform-origin:center;opacity:0;animation:iiet-ping 6s ease-out infinite}
-.iiet-flow{animation:iiet-flow 1.2s linear infinite}
-.kz-float{animation:kzFloat 20s ease-in-out infinite}
-.kz-gear{animation:kzSpin 40s linear infinite}
-.kz-shimmer{animation:kzShimmer 10s ease-in-out infinite}
-.kz-twinkle{animation:kzTwinkle 4s ease-in-out infinite}
-.kz-auth{-webkit-text-size-adjust:100%;text-size-adjust:100%}
-@media (prefers-reduced-motion:reduce){
-  .iiet-ring,.iiet-flow,.kz-float,.kz-gear,.kz-shimmer,.kz-twinkle{animation:none!important}
-  .iiet-pulse{display:none}
+@media (prefers-reduced-motion:no-preference){
+  @keyframes kzSweep{to{transform:translateX(530%) skewX(-20deg)}}
 }
+.kz-auth{-webkit-text-size-adjust:100%;text-size-adjust:100%}
 `;
 
 function LifecycleDiagram() {
@@ -127,20 +113,9 @@ function LifecycleDiagram() {
       aria-label="Maintenance request lifecycle: Report by HOD, Verify by Admin, Assign by Admin, Resolve by Technician"
     >
       <svg viewBox="0 0 360 125" className="h-auto w-full" aria-hidden="true">
-        <path d={PATH} className="iiet-flow" fill="none" stroke="#fff" strokeOpacity="0.6" strokeWidth="2" strokeDasharray="4 6" strokeLinecap="round" />
-        <g className="iiet-pulse">
-          <circle r="11" fill="#ffd166" fillOpacity="0.35">
-            <animateMotion dur="6s" repeatCount="indefinite" path={PATH} />
-            <animate attributeName="opacity" values="0;1;1;0" keyTimes="0;0.04;0.96;1" dur="6s" repeatCount="indefinite" />
-          </circle>
-          <circle r="5" fill="#ffd166">
-            <animateMotion dur="6s" repeatCount="indefinite" path={PATH} />
-            <animate attributeName="opacity" values="0;1;1;0" keyTimes="0;0.04;0.96;1" dur="6s" repeatCount="indefinite" />
-          </circle>
-        </g>
+        <path d={PATH} fill="none" stroke="#fff" strokeOpacity="0.6" strokeWidth="2" strokeDasharray="4 6" strokeLinecap="round" />
         {STEPS.map(({ label, role, Icon }, i) => (
           <g key={label}>
-            <circle className="iiet-ring" cx={X[i]} cy="45" r="21" fill="none" stroke="#fff" strokeWidth="2" style={{ animationDelay: `${i * 2 - 0.3}s` }} />
             <circle cx={X[i]} cy="45" r="21" fill="#fff" />
             <Icon x={X[i] - 10} y={35} size={20} strokeWidth={1.9} color="#0B7F8C" />
             <text x={X[i]} y="86" textAnchor="middle" fill="#fff" fontSize="11.5" fontWeight="700">{label}</text>
@@ -180,13 +155,11 @@ export default function AuthShell({ headline, sub, children }) {
       {/* HERO */}
       <section className="relative overflow-hidden rounded-b-[32px] bg-gradient-to-br from-[#0a5f6b] via-[#0b7f8c] to-[#17a9b8] px-4 pb-10 pt-[calc(0.75rem+env(safe-area-inset-top))] text-white sm:px-8 sm:pb-14 lg:flex lg:w-1/2 lg:flex-col lg:justify-center lg:rounded-none lg:px-14 lg:py-14 xl:px-20">
         <div aria-hidden="true" className="pointer-events-none absolute inset-0 -z-0 overflow-hidden">
-          <div className="kz-shimmer absolute inset-y-0 left-0 w-1/4 bg-gradient-to-r from-transparent via-white/10 to-transparent" />
-          <div className="kz-float absolute -right-20 -top-16 h-64 w-64 rounded-full bg-[#1FBFC4]/30 blur-2xl sm:blur-3xl" />
-          <div className="kz-float absolute -bottom-20 -left-16 h-60 w-60 rounded-full bg-[#2BD9DE]/20 blur-2xl sm:blur-3xl" style={{ animationDelay: "-8s" }} />
-          <Settings className="kz-gear absolute -right-8 bottom-4 text-white/[0.07]" size={170} strokeWidth={1.1} />
-          <Settings className="kz-gear absolute left-[6%] top-[42%] hidden text-white/[0.06] lg:block" size={110} strokeWidth={1.1} style={{ animationDirection: "reverse" }} />
-          {[["12%", "18%", "0s"], ["78%", "30%", "1.2s"], ["60%", "78%", "2.1s"], ["30%", "86%", "3s"]].map(([l, t, d]) => (
-            <span key={d} className="kz-twinkle absolute h-1.5 w-1.5 rounded-full bg-white" style={{ left: l, top: t, animationDelay: d }} />
+          <div className="absolute inset-0 bg-[radial-gradient(ellipse_at_top_right,rgba(31,191,196,.3),transparent_48%),radial-gradient(ellipse_at_bottom_left,rgba(43,217,222,.2),transparent_48%)]" />
+          <Settings className="absolute -right-8 bottom-4 text-white/[0.07]" size={170} strokeWidth={1.1} />
+          <Settings className="absolute left-[6%] top-[42%] hidden text-white/[0.06] lg:block" size={110} strokeWidth={1.1} />
+          {[["12%", "18%"], ["78%", "30%"], ["60%", "78%"], ["30%", "86%"]].map(([left, top]) => (
+            <span key={left} className="absolute h-1.5 w-1.5 rounded-full bg-white/30" style={{ left, top }} />
           ))}
         </div>
 
@@ -227,7 +200,7 @@ export default function AuthShell({ headline, sub, children }) {
         <motion.div
           initial={reduce ? false : { opacity: 0, y: 24 }}
           animate={{ opacity: 1, y: 0 }}
-          transition={{ duration: 0.55, ease: [0.16, 1, 0.3, 1], delay: 0.15 }}
+          transition={{ duration: reduce ? 0 : 0.3, ease: [0.16, 1, 0.3, 1] }}
           className="mx-auto w-full max-w-[440px] lg:rounded-[28px] lg:bg-white lg:p-10 lg:shadow-[0_18px_40px_-24px_rgba(10,95,107,.55)]"
         >
           {children}
