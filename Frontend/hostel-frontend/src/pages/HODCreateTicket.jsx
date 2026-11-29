@@ -759,7 +759,12 @@ useEffect(() => {
     } catch (err) {
       console.error("Ticket creation failed:", err);
 
-      setError(err.response?.data?.message || "Unable to create ticket.");
+      setError(
+        err.response?.data?.message ||
+        (isEditMode
+          ? "Couldn’t confirm the update. Check the ticket before trying again."
+          : "Couldn’t confirm that your ticket was saved. Check My Tickets before submitting again.")
+      );
     } finally {
       setSubmitting(false);
     }

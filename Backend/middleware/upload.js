@@ -368,17 +368,16 @@ const storage = {
             result.name || file.originalname,
         });
       } catch (error) {
-        console.error(
-          "ImageKit upload error:",
-          error
-        );
-
-        cb(
-          new Error(
-            error?.message ||
-              "Failed to upload file to ImageKit."
-          )
-        );
+        if (error.code === "INVALID_MEDIA_SIGNATURE") return cb(error);
+        if (error.code === "TRIAL_MEDIA_FULL") {
+          const full = new Error("Trial attachment storage is full. Remove the attachments to submit the ticket, or contact the trial administrator.");
+          full.status = 507;
+          return cb(full);
+        }
+        console.error("Ticket attachment storage failed:", error.name);
+        const unavailable = new Error("Could not save the attachments. Try again, or remove them to submit without files.");
+        unavailable.status = 503;
+        return cb(unavailable);
       }
     });
   },
@@ -467,7 +466,7 @@ const rateLimitedUpload = {
             err.message
           );
 
-          return res.status(400).json({
+          return res.status(err.status || 400).json({
             message:
               err.message ||
               "File upload failed.",

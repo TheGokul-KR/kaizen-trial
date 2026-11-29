@@ -1549,7 +1549,7 @@ export default function HODTicketDetail() {
                 {selectedMedia.name}
               </p>
 
-              <a
+              {!selectedMedia.url.includes("/api/complaints/evidence/") && <a
                 href={selectedMedia.url}
                 target="_blank"
                 rel="noreferrer"
@@ -1557,7 +1557,7 @@ export default function HODTicketDetail() {
               >
                 <ExternalLink size={14} />
                 Open
-              </a>
+              </a>}
             </div>
           </div>
         </div>

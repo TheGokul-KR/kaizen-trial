@@ -83,6 +83,7 @@ const normalizeUrl = (attachment) => {
   if (/^https?:\/\//i.test(direct)) return direct;
 
   const base = apiBaseUrl.replace(/\/api\/?$/, "");
+  if (direct.startsWith("/api/complaints/evidence/")) return base + direct;
   const filename = direct.replace(/^\/+/, "").replace(/^uploads\//, "");
   return `${base}/uploads/${filename}`;
 };

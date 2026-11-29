@@ -9,6 +9,7 @@ const controller = require("../controllers/complaintController");
 const Complaint = require("../models/complaint");
 const mongoose = require("mongoose");
 const { resolutionUploadStatuses } = require("../utils/ticketWorkflow");
+const { serveTrialMedia } = require("../utils/trialTicketMedia");
 
 async function requireResolutionUploadAccess(req, res, next) {
   if (!mongoose.isValidObjectId(req.params.id)) return res.status(400).json({ message: "Invalid ticket ID" });
@@ -260,6 +261,8 @@ router.get(
 // =======================================================
 // GENERIC TICKET ROUTE
 // =======================================================
+
+router.get("/evidence/:fileId", auth(["HOD", "Admin", "Technician", "ManagementAdmin"]), serveTrialMedia);
 
 // Keep this AFTER all specific routes.
 router.get(

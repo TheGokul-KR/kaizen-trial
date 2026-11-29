@@ -1,5 +1,6 @@
 const imagekitPackage = require("@imagekit/nodejs");
 const jwt = require("jsonwebtoken");
+const { useTrialMedia, storeTrialMedia, deleteTrialMedia, mediaPath } = require("./trialTicketMedia");
 
 const legacyName = /^[A-Za-z0-9_.-]+\.(?:png|jpe?g|webp|gif|avif|mp4|mov|webm|m4v|pdf)$/i;
 const lifetime = 15 * 60;
@@ -11,6 +12,7 @@ function cloud() {
 }
 
 async function uploadPrivateAttachment(buffer, name, mimeType, folder) {
+  if (useTrialMedia()) return storeTrialMedia(buffer, name, mimeType);
   return cloud().files.upload({
     file: await imagekitPackage.toFile(buffer, name, { type: mimeType }),
     fileName: name,
@@ -21,11 +23,13 @@ async function uploadPrivateAttachment(buffer, name, mimeType, folder) {
 }
 
 function deleteAttachment(id) {
+  if (id.startsWith("trial:")) return deleteTrialMedia(id.slice("trial:".length));
   return cloud().files.delete(id);
 }
 
 function attachmentUrl(req, raw) {
   if (typeof raw !== "string") return "";
+  if (mediaPath.test(raw)) return raw;
   const local = raw.startsWith("/uploads/") && raw.slice("/uploads/".length);
   if (local && legacyName.test(local)) {
     const token = jwt.sign({ file: local }, process.env.JWT_SECRET, {
