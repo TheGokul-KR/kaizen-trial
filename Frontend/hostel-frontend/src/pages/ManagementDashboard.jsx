@@ -3,6 +3,7 @@ import { useNavigate } from "react-router-dom";
 import api from "../services/api";
 import { signOut } from "../services/sessionActions";
 import { getSocket } from "../services/socket";
+import KaizenMark from "../components/KaizenMark";
 
 export default function ManagementDashboard() {
   const navigate = useNavigate();
@@ -47,7 +48,10 @@ export default function ManagementDashboard() {
   return (
     <main className="mx-auto min-h-screen max-w-5xl space-y-5 p-6 text-slate-800">
       <header className="flex items-center justify-between gap-4">
-        <h1 className="text-2xl font-bold">Management dashboard</h1>
+        <div className="flex min-w-0 items-center gap-2.5">
+          <KaizenMark className="kaizen-dashboard-mark h-9 w-9 shrink-0" />
+          <h1 className="text-lg font-bold leading-tight sm:text-2xl">Management dashboard</h1>
+        </div>
         <button type="button" className="rounded-xl border px-4 py-2" onClick={async () => {
           if (await signOut()) navigate("/login", { replace: true });
         }}>Sign out</button>

@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { showTicketFeedback } from "../components/ticketFeedback";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import { motion, useReducedMotion } from "framer-motion";
 
@@ -335,6 +336,7 @@ export default function HODTicketDetail() {
       await api.patch(`/complaints/${id}/hod-verify`, {
         remark: remark.trim(),
       });
+      showTicketFeedback("forwarded");
 
       setRemark("");
 
@@ -370,6 +372,7 @@ export default function HODTicketDetail() {
       await api.patch(`/complaints/${id}/hod-correction`, {
         reason,
       });
+      showTicketFeedback("returned", "Correction requested.");
 
       setRemark("");
       setShowCorrectionModal(false);
@@ -416,6 +419,7 @@ export default function HODTicketDetail() {
 
         ratingRemark: ratingRemark.trim(),
       });
+      showTicketFeedback("resolved");
 
       setRemark("");
       setRating(0);
@@ -452,6 +456,7 @@ export default function HODTicketDetail() {
       await api.patch(`/complaints/${id}/reject-resolution`, {
         reason,
       });
+      showTicketFeedback("rework");
 
       setRemark("");
       setShowRejectResolutionModal(false);

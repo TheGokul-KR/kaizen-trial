@@ -1,9 +1,9 @@
-const CACHE_NAME = "kaizen-maintenance-v10";
+const CACHE_NAME = "kaizen-maintenance-v11";
 const STATIC_ASSETS = [
   "/",
   "/manifest.json",
-  "/icons/icon-192.png",
-  "/icons/icon-512.png",
+  "/icons/campus-192.png",
+  "/icons/campus-512.png",
 ];
 
 /* =========================================================
@@ -174,8 +174,8 @@ self.addEventListener("push", (event) => {
       const title = payload.title || "KAIZEN";
       const options = {
         body: payload.body || payload.message || "You have a new update.",
-        icon: "/icons/icon-192.png",
-        badge: "/icons/icon-192.png",
+        icon: "/icons/campus-192.png",
+        badge: "/icons/campus-192.png",
         data: {
           url: payload.url || payload.data?.url || "/",
         },

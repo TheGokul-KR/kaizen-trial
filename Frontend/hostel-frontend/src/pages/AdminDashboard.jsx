@@ -34,6 +34,7 @@ import {
 import api from "../services/api";
 import { getSocket } from "../services/socket";
 import BrandBar from "../components/BrandBar";
+import KaizenMark from "../components/KaizenMark";
 
 /* =========================================================
    STATUS CONFIG  (unchanged keys — used by the status filter)
@@ -1157,6 +1158,7 @@ export default function AdminDashboard() {
               </button>
 
               {/* avatar: hidden on small phones to keep the row clean */}
+              <KaizenMark className="kaizen-dashboard-mark h-8 w-8 shrink-0 sm:h-9 sm:w-9" />
               <div className="hidden h-9 w-9 shrink-0 items-center justify-center rounded-full bg-white/20 text-xs font-bold shadow-md ring-2 ring-white/30 sm:flex">
                 {getInitials(adminName)}
               </div>

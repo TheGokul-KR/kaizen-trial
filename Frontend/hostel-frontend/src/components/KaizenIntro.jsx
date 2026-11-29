@@ -1,10 +1,9 @@
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
-import { Hammer, Pencil, Settings, Wrench } from "lucide-react";
-import { KaizenMarkSvg } from "./KaizenLogo";
+import { Hammer, Settings, Wrench } from "lucide-react";
+import { KaizenMarkSvg, TAGLINE } from "./KaizenLogo";
 import "./KaizenIntro.css";
 
 const seenKey = "kaizen_intro_seen";
-const tools = [Wrench, Hammer, Settings, Pencil];
 
 function shouldShowIntro() {
   try {
@@ -76,23 +75,18 @@ export default function KaizenIntro() {
       </button>
 
       <div className="kaizen-intro-stage" aria-hidden="true">
-        <div className="kaizen-intro-orbit">
-          {tools.map((Icon, index) => (
-            <span key={index} className="kaizen-intro-tool" style={{ "--angle": `${index * 90}deg` }}>
-              <Icon size={24} strokeWidth={1.8} />
-            </span>
-          ))}
-        </div>
+        <span className="kaizen-intro-orbit" />
+        <span className="kaizen-intro-tool kaizen-tool-wrench"><Wrench size={23} /></span>
+        <span className="kaizen-intro-tool kaizen-tool-driver"><span className="kaizen-driver" /></span>
+        <span className="kaizen-intro-tool kaizen-tool-hammer"><Hammer size={23} /></span>
+        <span className="kaizen-intro-tool kaizen-tool-gear"><Settings size={23} /></span>
         <div className="kaizen-intro-mark">
-          <KaizenMarkSvg size={132} decorative />
+          <KaizenMarkSvg size={108} variant="plain" decorative />
         </div>
       </div>
 
       <div className="kaizen-intro-wordmark" aria-hidden="true">KAIZEN</div>
-      <div className="kaizen-intro-line" aria-hidden="true" />
-      <p className="kaizen-intro-tagline">
-        Small fixes. <span>Lasting change.</span>
-      </p>
+      <p className="kaizen-intro-tagline">{TAGLINE}</p>
     </dialog>
   );
 }

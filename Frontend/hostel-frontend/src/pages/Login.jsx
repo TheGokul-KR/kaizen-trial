@@ -2,7 +2,8 @@ import { useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { motion, AnimatePresence } from "framer-motion";
 
-import { Lock, User, ArrowRight, Loader2, Eye, EyeOff } from "lucide-react";
+import { Lock, User, ArrowRight, Eye, EyeOff } from "lucide-react";
+import BrandLoader from "../components/BrandLoader";
 import api from "../services/api";
 import { storeSessionProfile } from "../utils/clearSession";
 
@@ -73,17 +74,9 @@ function Login() {
 
       /* ROLE-BASED REDIRECTION */
 
-      if (role === "hod") {
-        navigate("/hod", { replace: true });
-      } else if (role === "managementadmin") {
-        navigate("/management", { replace: true });
-      } else if (role === "admin") {
-        navigate("/admin", { replace: true });
-      } else if (role === "technician") {
-        navigate("/technician", { replace: true });
-      } else {
-        throw new Error("Unknown user role");
-      }
+      const dashboard = { hod: "/hod", managementadmin: "/management", admin: "/admin", technician: "/technician" }[role];
+      if (!dashboard) throw new Error("Unknown user role");
+      navigate(dashboard, { replace: true, state: { signedIn: true } });
     } catch (err) {
       setStatus("error");
 
@@ -104,20 +97,15 @@ function Login() {
 
   return (
     <AuthShell
-      headline={
-        <>
-          Report it. Track it.
-          <br />
-          Get it fixed on campus.
-        </>
-      }
+      headline="A campus we look after."
       sub="One place for departments, administration and technicians to handle every maintenance request."
     >
       <BackLink onClick={() => navigate("/")}>Back</BackLink>
 
-      <h2 className="text-[clamp(1.375rem,1.2rem+0.8vw,1.75rem)] font-extrabold tracking-tight text-[#14212B]">
-        Sign in
+      <h2 className="text-[clamp(1.5rem,1.2rem+0.8vw,2rem)] font-extrabold tracking-tight text-[#132e24]">
+        Welcome back
       </h2>
+      <p className="mt-1 text-sm text-[#486357]">Sign in to manage campus repairs.</p>
 
       <AnimatePresence mode="wait">
         {message && (
@@ -180,7 +168,7 @@ function Login() {
             <button
               type="button"
               onClick={() => setShowPassword((prev) => !prev)}
-              className="absolute right-1.5 top-1/2 flex h-11 w-11 -translate-y-1/2 cursor-pointer items-center justify-center rounded-full text-[#8A96A1] transition-colors hover:bg-[#EAF4F5] hover:text-[#0B7F8C] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1FBFC4]"
+              className="absolute right-1.5 top-1/2 flex h-11 w-11 -translate-y-1/2 cursor-pointer items-center justify-center rounded-full text-[#687a6c] transition-colors hover:bg-[#e6f0df] hover:text-[#092f25] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#207250]"
               aria-label={showPassword ? "Hide password" : "Show password"}
             >
               {showPassword ? <EyeOff size={19} /> : <Eye size={19} />}
@@ -197,7 +185,7 @@ function Login() {
               type="checkbox"
               checked={rememberMe}
               onChange={(e) => setRememberMe(e.target.checked)}
-              className="h-[18px] w-[18px] rounded border-[#C9D1D8] accent-[#0E8F9A]"
+              className="h-[18px] w-[18px] rounded border-[#d6e0d1] accent-[#207250]"
             />
             <span className="text-[13px] text-[#66717C]">Remember login name</span>
           </label>
@@ -205,7 +193,7 @@ function Login() {
           <button
             type="button"
             onClick={() => navigate("/forgot-password")}
-            className="min-h-[40px] cursor-pointer whitespace-nowrap rounded-full px-1 text-[13px] font-bold text-[#0E8F9A] transition-colors hover:text-[#0B7F8C] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1FBFC4]"
+            className="min-h-[40px] cursor-pointer whitespace-nowrap rounded-full px-1 text-[13px] font-bold text-[#207250] transition-colors hover:text-[#092f25] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#207250]"
           >
             Forgot password?
           </button>
@@ -215,8 +203,8 @@ function Login() {
           <button type="submit" disabled={loading} className={primaryBtnClass}>
             {loading ? (
               <>
-                <Loader2 size={20} className="animate-spin" />
-                <span>Signing in...</span>
+                <BrandLoader compact />
+                <span>Signing in…</span>
               </>
             ) : (
               <>

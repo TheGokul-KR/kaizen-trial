@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
+import { showTicketFeedback } from "../components/ticketFeedback";
 import { useNavigate, useParams } from "react-router-dom";
 import {
   ArrowLeft,
@@ -563,7 +564,7 @@ export default function AdminComplaintDetail() {
      ACTION WRAPPER
   ======================================================= */
 
-  const runAction = async (request, successMessage, closeModal = true) => {
+  const runAction = async (request, successMessage, feedback) => {
     setActionLoading(true);
 
     try {
@@ -576,13 +577,13 @@ export default function AdminComplaintDetail() {
         await fetchTicket(true);
       }
 
-      if (successMessage) {
+      if (feedback) {
+        showTicketFeedback(feedback, successMessage);
+      } else if (successMessage) {
         showToast(successMessage);
       }
 
-      if (closeModal) {
-        setModal(null);
-      }
+      setModal(null);
 
       return response;
     } catch (error) {
@@ -609,7 +610,8 @@ export default function AdminComplaintDetail() {
         api.patch(`/complaints/${id}/verify`, {
           remark: remark.trim(),
         }),
-      "Ticket verified and moved to assignment queue."
+      undefined,
+      "verified"
     );
   };
 
@@ -627,7 +629,8 @@ export default function AdminComplaintDetail() {
         api.patch(`/complaints/${id}/return-to-hod`, {
           reason: returnReason.trim(),
         }),
-      "Ticket returned to the HOD for clarification."
+      "Sent back to the HOD for clarification.",
+      "returned"
     );
 
     setReturnReason("");
@@ -732,7 +735,8 @@ export default function AdminComplaintDetail() {
             ? "Assigned using system recommendation"
             : "Manually selected by administration",
         }),
-      "Technician assigned successfully."
+      undefined,
+      "assigned"
     );
 
     await loadTechnicianSuggestions();
@@ -741,7 +745,8 @@ export default function AdminComplaintDetail() {
   const handleClose = async () => {
     await runAction(
       () => api.patch(`/complaints/${id}/close`),
-      "Ticket closed successfully."
+      undefined,
+      "closed"
     );
   };
 
@@ -756,7 +761,8 @@ export default function AdminComplaintDetail() {
         api.patch(`/complaints/${id}/reopen`, {
           reason: reopenReason.trim(),
         }),
-      "Ticket reopened and returned to active work."
+      undefined,
+      "reopened"
     );
 
     setReopenReason("");

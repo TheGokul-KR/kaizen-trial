@@ -1,32 +1,10 @@
 import { useId } from "react";
 
-export const TAGLINE = "Small fixes. Lasting change.";
+export const TAGLINE = "Small fixes. Better campus.";
 
-const HEX = "M32 4L56.2 18V46L32 60L7.8 46V18Z";
-const HEX_INNER = "M32 9.5L51.4 20.7V43.3L32 54.5L12.6 43.3V20.7Z";
-const K_STROKES = ["M23 19V45", "M25 33L46 16", "M30 32L44 47"];
-
-/**
- * The hex-nut mark. Option A: a K inside a bolt-head hexagon with a yellow
- * point breaking out of the top-right corner.
- * variant "badge" = full hexagon (default), "plain" = K and dot only.
- * tone "dark"  = the mark sits on a dark / teal surface (white K)
- * tone "light" = the mark sits on a light / white surface (teal K)
- * (only affects the plain variant, whose K must contrast with its surface).
- */
-export function KaizenMarkSvg({
-  size = 40,
-  variant = "badge",
-  tone = "dark",
-  className = "",
-  title = "Kaizen",
-  decorative = false,
-}) {
-  const uid = useId().replace(/[^a-zA-Z0-9]/g, "");
-  const hexId = `kzh${uid}`;
-  const kId = `kzk${uid}`;
-  const plain = variant === "plain";
-  const kStroke = plain && tone === "light" ? `url(#${kId})` : "#fff";
+export function KaizenMarkSvg({ size = 40, variant = "badge", className = "", title = "KAIZEN", decorative = false }) {
+  const gradient = useId();
+  const tile = variant !== "plain";
 
   return (
     <svg
@@ -34,153 +12,52 @@ export function KaizenMarkSvg({
       height={size}
       viewBox="0 0 64 64"
       fill="none"
-      xmlns="http://www.w3.org/2000/svg"
       className={className}
       role={decorative ? undefined : "img"}
       aria-label={decorative ? undefined : title}
-      aria-hidden={decorative ? true : undefined}
+      aria-hidden={decorative || undefined}
       focusable="false"
     >
-      <defs>
-        <linearGradient id={hexId} x1="0" y1="0" x2="1" y2="1">
-          <stop offset="0" stopColor="#2BD9DE" />
-          <stop offset="1" stopColor="#0B7F8C" />
-        </linearGradient>
-        {/* userSpaceOnUse so the straight K stem (zero-width bbox) still gets a gradient */}
-        <linearGradient id={kId} gradientUnits="userSpaceOnUse" x1="0" y1="0" x2="64" y2="64">
-          <stop offset="0" stopColor="#17A9B8" />
-          <stop offset="1" stopColor="#0B7F8C" />
-        </linearGradient>
-      </defs>
-
-      {!plain && (
-        <>
-          <path
-            d={HEX}
-            fill={`url(#${hexId})`}
-            stroke={`url(#${hexId})`}
-            strokeWidth="5"
-            strokeLinejoin="round"
-          />
-          <path
-            d={HEX_INNER}
-            fill="none"
-            stroke="#fff"
-            strokeOpacity=".3"
-            strokeWidth="1.4"
-            strokeLinejoin="round"
-          />
-        </>
-      )}
-
-      {K_STROKES.map((d) => (
-        <path key={d} d={d} stroke={kStroke} strokeWidth="6" strokeLinecap="round" />
-      ))}
-
-      <circle cx="50" cy="12" r="5.5" fill="#ffd166" />
+      {tile && <>
+        <defs>
+          <linearGradient id={gradient} x1="64" y1="0" x2="0" y2="64" gradientUnits="userSpaceOnUse">
+            <stop stopColor="#287153" />
+            <stop offset=".78" stopColor="#092f25" />
+          </linearGradient>
+        </defs>
+        <rect width="64" height="64" rx="16" fill={`url(#${gradient})`} />
+      </>}
+      <g className="kaizen-logo-pieces">
+        <path className="kaizen-piece-arch" d="M47 24V46Q47 51 42 51H22Q17 51 17 46V29C17 20 23 14 32 14C37 14 41 16 44 19"
+          stroke="#9bd9ac" strokeWidth="3.3" strokeLinecap="round" />
+        <path className="kaizen-piece-stem" d="M26 25V43" stroke="#d9f876" strokeWidth="5.2" strokeLinecap="round" />
+        <path className="kaizen-piece-lower" d="M28 34L40 43" stroke="#d9f876" strokeWidth="5.2" strokeLinecap="round" />
+        <path className="kaizen-piece-wrench" d="M25 34L35 25L35 21L39 17L41 19L38 23L41 25L45 22L47 24L43 28L39 29L29 38Z"
+          fill="#d9f876" stroke="#d9f876" strokeWidth="1.1" strokeLinejoin="round" />
+        <circle className="kaizen-piece-stud" cx="49" cy="15" r="2.8" fill="#ffe1a3" />
+      </g>
     </svg>
   );
 }
 
-/**
- * Logo lockup.
- * size    = mark height in px (wordmark and tagline scale from it)
- * tagline = true (default text) or a custom string, shown under the wordmark;
- *           "Lasting change." is highlighted
- * tone    = "dark"  -> the surface is dark / teal: white text, yellow highlight
- *           "light" -> the surface is white / light: teal text, teal highlight
- */
 export default function KaizenLogo({
-  size = 40,
-  withText = false,
-  tagline = false,
-  variant = "badge",
-  tone = "dark",
-  className = "",
+  size = 40, withText = false, tagline = false, variant = "badge", tone = "dark", className = "",
 }) {
-  const lightText = tone !== "light"; // true = white text (dark / teal surface)
-  const tagText = typeof tagline === "string" ? tagline : TAGLINE;
-  const wordSize = Math.round(size * 0.72);
-  const tagSize = Math.max(13, Math.round(size * 0.34));
-  const FONT = '"DM Sans", system-ui, -apple-system, "Segoe UI", sans-serif';
-
-  // Highlight the second half of the default tagline.
-  const split = tagText.indexOf("Lasting");
-  const tagFirst = split > 0 ? tagText.slice(0, split).trimEnd() : tagText;
-  const tagSecond = split > 0 ? tagText.slice(split) : "";
-
-  if (!withText) {
-    return (
-      <KaizenMarkSvg size={size} variant={variant} tone={tone} className={`shrink-0 ${className}`} />
-    );
-  }
+  if (!withText) return <KaizenMarkSvg size={size} variant={variant} className={`shrink-0 ${className}`} />;
 
   return (
-    <span
-      className={`inline-flex items-center ${className}`}
-      style={{ gap: Math.max(10, Math.round(size * 0.3)) }}
-    >
-      <span
-        className="shrink-0"
-        style={{
-          display: "inline-flex",
-          filter: lightText
-            ? "drop-shadow(0 6px 16px rgba(4,34,42,.35)) drop-shadow(0 0 10px rgba(43,217,222,.35))"
-            : "drop-shadow(0 6px 12px rgba(11,127,140,.3))",
-        }}
-      >
-        <KaizenMarkSvg size={size} variant={variant} tone={tone} decorative />
-      </span>
-      <span className="flex flex-col justify-center leading-none">
+    <span className={`inline-flex min-w-0 items-center gap-3 ${className}`}>
+      <KaizenMarkSvg size={size} variant={variant} className="shrink-0" decorative />
+      <span className="flex min-w-0 flex-col gap-1 leading-tight">
         <span
-          style={{
-            fontFamily: FONT,
-            fontWeight: 800,
-            fontSize: wordSize,
-            letterSpacing: "0.3em",
-            marginRight: "-0.3em", // cancel trailing tracking so the block hugs the letters
-            lineHeight: 1,
-            color: lightText ? "#fff" : "#0B7F8C",
-            textShadow: lightText ? "0 2px 14px rgba(4,34,42,.35)" : "none",
-          }}
+          className={`font-extrabold tracking-[0.12em] ${tone === "light" ? "text-[#153c2e]" : "text-[#fafbf5]"}`}
+          style={{ fontSize: Math.round(size * .53) }}
         >
           KAIZEN
         </span>
-        {size >= 40 && (
-          <span
-            aria-hidden="true"
-            style={{
-              display: "block",
-              height: 3,
-              width: "62%",
-              marginTop: Math.max(6, Math.round(size * 0.12)),
-              borderRadius: 3,
-              background: "linear-gradient(90deg, #ffd166, rgba(255,209,102,0))",
-            }}
-          />
-        )}
         {tagline && (
-          <span
-            style={{
-              marginTop: Math.max(5, Math.round(size * 0.14)),
-              fontFamily: FONT,
-              fontWeight: 600,
-              fontSize: tagSize,
-              letterSpacing: "0.02em",
-              lineHeight: 1.2,
-              whiteSpace: "nowrap",
-              color: lightText ? "#fff" : "#5B6B76",
-            }}
-          >
-            {tagFirst}
-            {tagSecond && (
-              <>
-                {" "}
-                <span style={{ color: lightText ? "#ffd166" : "#0E8F9A", fontWeight: 700 }}>
-                  {tagSecond}
-                </span>
-              </>
-            )}
+          <span className={`text-xs font-semibold sm:text-sm ${tone === "light" ? "text-[#486357]" : "text-[#cde4d4]"}`}>
+            {typeof tagline === "string" ? tagline : TAGLINE}
           </span>
         )}
       </span>

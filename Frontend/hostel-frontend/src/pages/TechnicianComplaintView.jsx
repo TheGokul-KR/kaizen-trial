@@ -1,4 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from "react";
+import { showTicketFeedback } from "../components/ticketFeedback";
+import BrandLoader from "../components/BrandLoader";
 import { useParams, useNavigate } from "react-router-dom";
 import { motion, AnimatePresence, useReducedMotion } from "framer-motion";
 import {
@@ -657,7 +659,7 @@ function TechnicianComplaintView() {
           expectedResolutionAt: etaDate.toISOString(),
         });
 
-        toast.success("Work started and ETA recorded.");
+        showTicketFeedback("started");
 
         setShowEtaModal(false);
         setExpectedResolutionAt("");
@@ -712,11 +714,7 @@ function TechnicianComplaintView() {
           return;
         }
 
-        toast.success(
-          repairFiles.length > 0
-            ? "Resolution and evidence submitted successfully to the HOD."
-            : "Resolution submitted to the HOD."
-        );
+        showTicketFeedback("submitted", repairFiles.length > 0 ? "The HOD received your resolution and evidence." : undefined);
 
         // Clear local draft after successful resolution submission.
         setRepairFiles([]);
@@ -1574,7 +1572,7 @@ function TechnicianComplaintView() {
                     className="tk-shine relative mt-4 flex w-full items-center justify-center gap-2 overflow-hidden rounded-2xl bg-gradient-to-r from-emerald-500 to-emerald-600 py-4 text-[13.5px] font-extrabold text-white shadow-lg shadow-emerald-600/25 transition active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-50 disabled:shadow-none"
                   >
                     {actionLoading ? (
-                      <RefreshCw size={15} className="animate-spin" />
+                      <BrandLoader compact />
                     ) : (
                       <Send size={15} />
                     )}

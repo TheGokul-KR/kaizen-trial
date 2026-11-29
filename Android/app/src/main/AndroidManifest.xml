@@ -4,7 +4,7 @@
 
     <application
         android:allowBackup="false"
-        android:icon="@drawable/kaizen_icon"
+        android:icon="@drawable/kaizen_campus_icon"
         android:label="@string/app_name"
         android:supportsRtl="true"
         android:theme="@style/KaizenLauncherTheme"

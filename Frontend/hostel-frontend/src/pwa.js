@@ -19,7 +19,7 @@ function ensureMeta(name, content) {
 }
 
 ensureLink("manifest", "/manifest.json");
-ensureMeta("theme-color", "#0B7F8C");
+ensureMeta("theme-color", "#092f25");
 ensureMeta("mobile-web-app-capable", "yes");
 ensureMeta("apple-mobile-web-app-capable", "yes");
 

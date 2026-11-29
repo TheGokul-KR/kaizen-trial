@@ -1,4 +1,3 @@
-import { motion, useReducedMotion } from "framer-motion";
 import { Bell, Building2, ClipboardList, Info, ShieldCheck, Wrench } from "lucide-react";
 import BrandBar from "../BrandBar";
 import { SectionHeader, getInitials } from "./settingsKit";
@@ -34,16 +33,6 @@ const DEVELOPERS = [
 ];
 
 export default function AboutKaizen({ theme }) {
-  const reduce = useReducedMotion();
-
-  const drift = (x, y, duration) =>
-    reduce
-      ? {}
-      : {
-          animate: { x: [0, x, 0], y: [0, y, 0] },
-          transition: { duration, repeat: Infinity, ease: "easeInOut" },
-        };
-
   return (
     <div>
       <SectionHeader
@@ -53,27 +42,15 @@ export default function AboutKaizen({ theme }) {
         theme={theme}
       />
 
-      {/* The one memorable element: a slowly drifting colour field behind the brand */}
       <div
-        className={`relative overflow-hidden rounded-2xl border border-slate-200 bg-gradient-to-br p-6 sm:p-8 ${theme.heroBg}`}
+        className="rounded-2xl border border-[#d6e0d1] bg-gradient-to-br from-[#fafbf5] to-[#e6f0df] p-6 sm:p-8"
       >
-        <motion.span
-          aria-hidden="true"
-          className={`pointer-events-none absolute -right-10 -top-12 h-52 w-52 rounded-full opacity-25 blur-3xl ${theme.avatar}`}
-          {...drift(-30, 24, 9)}
-        />
-        <motion.span
-          aria-hidden="true"
-          className={`pointer-events-none absolute -bottom-16 left-1/4 h-44 w-44 rounded-full opacity-20 blur-3xl ${theme.avatar}`}
-          {...drift(36, -18, 11)}
-        />
-
-        <div className="relative">
-          <BrandBar tone="light" size="sm" org="none" tagline />
+        <div>
+          <BrandBar tone="light" size="md" tagline />
           <p className="mt-5 max-w-xl text-sm leading-7 text-slate-700">
-            KAIZEN is the IIET Maintenance System. It brings reporting,
-            assignment, progress tracking and repair review into a single
-            workflow, so small fixes get done and nothing gets lost.
+            KAIZEN is IIET’s campus maintenance system. Department heads report issues,
+            administrators assign the work, and technicians submit repairs for review.
+            Each ticket shows what has happened and what comes next.
           </p>
           <span
             className={`mt-5 inline-flex max-w-full items-center gap-2 rounded-full border bg-white/80 px-3 py-1.5 text-xs font-semibold ${theme.pill}`}

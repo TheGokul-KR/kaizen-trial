@@ -586,9 +586,9 @@ function TechnicianDashboard() {
         <header className="sticky top-0 z-40 border-b border-slate-200/80 bg-white/90 pt-[env(safe-area-inset-top)] backdrop-blur">
           <div className="mx-auto flex h-16 w-full max-w-[1120px] items-center justify-between gap-2 px-3 sm:px-5">
             <div className="flex min-w-0 flex-1 items-center gap-2.5">
-              <KaizenMark variant="tile" className="h-10 w-10 shrink-0" />
+              <KaizenMark variant="tile" className="kaizen-dashboard-mark h-10 w-10 shrink-0" />
               <div className="min-w-0 leading-tight">
-                <p className="truncate text-[15px] font-black tracking-[0.16em] text-[#0b7f8c]">
+                <p className="truncate text-[15px] font-black tracking-[0.16em] text-[#153c2e]">
                   KAIZEN
                 </p>
                 <p className="truncate text-[10.5px] font-semibold text-slate-500">

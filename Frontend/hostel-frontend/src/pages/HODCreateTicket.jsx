@@ -1,4 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
+import { showTicketFeedback } from "../components/ticketFeedback";
+import BrandLoader from "../components/BrandLoader";
 import { useNavigate, useParams } from "react-router-dom";
 import {
   saveHODDraft,
@@ -743,9 +745,14 @@ useEffect(() => {
       if (!ticket?._id) {
         throw new Error("Ticket was created, but the server did not return its ID.");
       }
-if (!isEditMode) {
-  await deleteHODDraft(draftId);
-}
+      if (!isEditMode) {
+        try {
+          await deleteHODDraft(draftId);
+        } catch (error) {
+          console.warn("Unable to clear submitted HOD draft:", error);
+        }
+      }
+      showTicketFeedback(isEditMode ? "edited" : "reported");
       navigate(`/hod/tickets/${ticket._id}`, {
         replace: true,
       });
@@ -1393,13 +1400,13 @@ if (!isEditMode) {
             className="inline-flex h-12 min-w-0 flex-1 items-center justify-center gap-2 rounded-full bg-gradient-to-r from-[#7438f0] to-[#9b6bff] px-4 text-sm font-bold text-white shadow-lg shadow-violet-500/35 active:scale-[0.98] disabled:opacity-50"
           >
             {submitting ? (
-              <Loader2 size={16} className="animate-spin" />
+              <BrandLoader compact />
             ) : (
               <Send size={16} />
             )}
 
             <span className="truncate">
-              {isEditMode ? "Resubmit to Administration" : "Submit to Administration"}
+              {submitting ? "Submitting…" : isEditMode ? "Resubmit to Administration" : "Submit to Administration"}
             </span>
           </button>
         </div>

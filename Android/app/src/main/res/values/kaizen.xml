@@ -9,16 +9,16 @@
     <string name="launcher_print_error">The report could not be opened for printing.</string>
     <string name="launcher_link_error">No app is available to open this link.</string>
     <string name="launcher_report">KAIZEN maintenance report</string>
-    <color name="kaizen_teal">#0B7F8C</color>
-    <color name="kaizen_launcher_surface">#04222A</color>
+    <color name="kaizen_leaf">#207250</color>
+    <color name="kaizen_launcher_surface">#092F25</color>
     <style name="KaizenLauncherTheme" parent="android:style/Theme.Material.Light.NoActionBar">
         <item name="android:windowBackground">@color/kaizen_launcher_surface</item>
         <item name="android:statusBarColor">@android:color/transparent</item>
         <item name="android:navigationBarColor">@android:color/transparent</item>
         <item name="android:windowLightStatusBar">false</item>
         <item name="android:windowLightNavigationBar">false</item>
-        <item name="android:colorAccent">@color/kaizen_teal</item>
+        <item name="android:colorAccent">@color/kaizen_leaf</item>
         <item name="android:windowSplashScreenBackground">@color/kaizen_launcher_surface</item>
-        <item name="android:windowSplashScreenAnimatedIcon">@drawable/kaizen_icon</item>
+        <item name="android:windowSplashScreenAnimatedIcon">@drawable/kaizen_campus_icon</item>
     </style>
 </resources>

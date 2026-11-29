@@ -15,6 +15,7 @@ import {
 } from "lucide-react";
 import api from "../services/api";
 import BrandBar from "../components/BrandBar";
+import { TAGLINE } from "../components/KaizenLogo";
 import { getSettingsTheme } from "../components/settings/settingsThemes";
 import { getInitials } from "../components/settings/settingsKit";
 import AccountSettings from "../components/settings/AccountSettings";
@@ -351,7 +352,7 @@ export default function Settings({ role }) {
         </div>
 
         <footer className="mt-8 flex flex-col gap-1 text-xs text-slate-400 sm:flex-row sm:justify-between">
-          <span>KAIZEN: Small Fixes, Better Campus.</span>
+          <span>{TAGLINE}</span>
           <span>IIET Maintenance System</span>
         </footer>
       </main>

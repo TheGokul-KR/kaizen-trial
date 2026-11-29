@@ -385,7 +385,7 @@ export default function HODDashboard() {
 
         <div className="relative mx-auto w-full max-w-md px-4 lg:max-w-6xl">
 <div className="flex min-w-0 items-center gap-3">
-  <KaizenMark variant="tile" className="h-10 w-10 shrink-0" />
+  <KaizenMark variant="tile" className="kaizen-dashboard-mark h-10 w-10 shrink-0" />
             <div className="min-w-0 flex-1 leading-tight">
               <p className="truncate text-sm font-bold">Departmental Portal</p>
               <p className="truncate text-[11px] text-white/70">

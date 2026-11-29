@@ -24,7 +24,7 @@
             android:layout_width="76dp"
             android:layout_height="76dp"
             android:importantForAccessibility="no"
-            android:src="@drawable/kaizen_icon" />
+            android:src="@drawable/kaizen_campus_icon" />
 
         <TextView
             android:id="@+id/launcher_status"
@@ -35,7 +35,7 @@
             android:gravity="center"
             android:text="@string/launcher_opening"
             android:textAppearance="?android:attr/textAppearanceMedium"
-            android:textColor="#D9F6F8" />
+            android:textColor="#D9EDE0" />
 
         <ProgressBar
             android:id="@+id/launcher_progress"
@@ -43,7 +43,7 @@
             android:layout_height="24dp"
             android:layout_marginTop="18dp"
             android:importantForAccessibility="no"
-            android:indeterminateTint="#63DBDD" />
+            android:indeterminateTint="#D9F876" />
 
         <Button
             android:id="@+id/launcher_retry"

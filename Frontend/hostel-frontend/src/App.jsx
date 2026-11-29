@@ -6,6 +6,8 @@ import "./index.css";
 import "react-toastify/dist/ReactToastify.css";
 
 import StartupSplash from "./components/StartupSplash";
+import BrandLoader from "./components/BrandLoader";
+import DashboardEntry from "./components/DashboardEntry";
 import api from "./services/api";
 import { clearSession, storeSessionProfile } from "./utils/clearSession";
 import { ToastContainer } from "react-toastify";
@@ -91,7 +93,7 @@ function App() {
     return () => request.abort();
   }, []);
 
-  const loading = <div className="grid min-h-screen place-items-center bg-[#04222a] text-white">Loading KAIZEN…</div>;
+  const loading = <BrandLoader />;
   return (
     <BrowserRouter>
       <StartupSplash />
@@ -110,7 +112,7 @@ function App() {
         ===================================================== */}
       <Suspense fallback={loading}>
         {checkingSession ? loading : <Routes>
-        <Route path="/management" element={<ProtectedRoute allowedRoles={["managementadmin"]}><ManagementDashboard /></ProtectedRoute>} />
+        <Route path="/management" element={<ProtectedRoute allowedRoles={["managementadmin"]}><DashboardEntry><ManagementDashboard /></DashboardEntry></ProtectedRoute>} />
         <Route
           path="/"
           element={
@@ -169,7 +171,7 @@ function App() {
   path="/admin"
   element={
     <ProtectedRoute allowedRoles={["admin"]}>
-      <AdminDashboard />
+      <DashboardEntry><AdminDashboard /></DashboardEntry>
     </ProtectedRoute>
   }
 />
@@ -314,7 +316,7 @@ function App() {
           path="/hod"
           element={
             <ProtectedRoute allowedRoles={["hod"]}>
-              <HODDashboard />
+              <DashboardEntry><HODDashboard /></DashboardEntry>
             </ProtectedRoute>
           }
         />
@@ -354,7 +356,7 @@ function App() {
   path="/technician"
   element={
     <ProtectedRoute allowedRoles={["technician"]}>
-      <TechnicianDashboard />
+      <DashboardEntry><TechnicianDashboard /></DashboardEntry>
     </ProtectedRoute>
   }
 />
