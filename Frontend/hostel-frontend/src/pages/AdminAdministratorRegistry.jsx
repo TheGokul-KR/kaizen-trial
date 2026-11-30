@@ -518,7 +518,11 @@ export default function AdminAdministratorRegistry() {
                         <span className="rounded-full border border-teal-200 bg-teal-50 px-2.5 py-0.5 text-[10.5px] font-bold text-teal-800">
                           {isSystem
                             ? "System Authority"
-                            : admin.permissionProfile || "Custom Permissions"}
+                            : admin.permissionProfile === "Oversight"
+                              ? admin.permissions?.some((permission) => ["approvals.review", "tickets.assign"].includes(permission))
+                                ? "Oversight with legacy grants"
+                                : "View only"
+                              : admin.permissionProfile === "Full Access" ? "Full Access" : "Custom ticket access"}
                         </span>
                         <span
                           className={`rounded-full border px-2.5 py-0.5 text-[10.5px] font-bold ${

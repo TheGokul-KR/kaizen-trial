@@ -52,16 +52,16 @@ function AdminManageTechnicians() {
   const [showForm, setShowForm] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [resendingId, setResendingId] = useState(null);
-const [isInitialAdmin, setIsInitialAdmin] = useState(false);
+  const [adminAccess, setAdminAccess] = useState(null);
+  const isInitialAdmin = adminAccess?.isInitialAdmin === true;
+  const canManageTechnicians = isInitialAdmin || adminAccess?.permissions?.includes("technicians.manage") === true;
 
 useEffect(() => {
   api.get("/admin/my-access")
     .then((res) => {
-      setIsInitialAdmin(
-        res.data?.admin?.isInitialAdmin === true
-      );
+      setAdminAccess(res.data?.admin);
     })
-    .catch(() => setIsInitialAdmin(false));
+    .catch(() => {});
 }, []);
   const [confirmModal, setConfirmModal] = useState({
     isOpen: false,
@@ -489,14 +489,14 @@ if (action === "permanent-delete") {
             </p>
           </div>
 
-          <button
+          {canManageTechnicians && <button
             type="button"
             onClick={() => setShowForm(true)}
             className="hidden h-9 cursor-pointer items-center justify-center gap-1.5 rounded-full bg-white px-4 text-[11px] font-extrabold text-teal-700 shadow-lg shadow-black/10 transition active:scale-95 sm:flex"
           >
             <UserPlus size={15} />
             Add Technician
-          </button>
+          </button>}
         </div>
       </header>
 
@@ -676,7 +676,7 @@ if (action === "permanent-delete") {
                                   Activation Pending
                                 </span>
 
-                                <button
+                                {canManageTechnicians && <button
                                   onClick={() =>
                                     resendActivation(t._id)
                                   }
@@ -688,9 +688,9 @@ if (action === "permanent-delete") {
                                   {resendingId === t._id
                                     ? "Sending..."
                                     : "Resend Activation"}
-                                </button>
+                                </button>}
                               </div>
-                            ) : isActive ? (
+                            ) : !canManageTechnicians ? null : isActive ? (
                               <button
                                 onClick={() =>
                                   setConfirmModal({
@@ -852,7 +852,7 @@ if (action === "permanent-delete") {
                         </div>
                       </div>
 
-                      <div className="mt-auto">
+                      {canManageTechnicians && <div className="mt-auto">
                         {!isActivated ? (
                           <button
                             disabled={
@@ -926,7 +926,7 @@ if (action === "permanent-delete") {
                             Permanent Delete
                           </button>
                         )}
-                      </div>
+                      </div>}
                     </div>
                   );
                 })}
@@ -938,7 +938,7 @@ if (action === "permanent-delete") {
 
       {/* ================= MOBILE FAB ================= */}
 
-      <button
+      {canManageTechnicians && <button
         onClick={() =>
           setShowForm(true)
         }
@@ -946,7 +946,7 @@ if (action === "permanent-delete") {
         className="fixed bottom-[calc(1.25rem+env(safe-area-inset-bottom))] right-5 z-40 flex h-14 w-14 cursor-pointer items-center justify-center rounded-full bg-[#0f766e] text-white shadow-xl shadow-teal-800/40 ring-[5px] ring-white transition active:scale-95 sm:hidden"
       >
         <Plus size={24} />
-      </button>
+      </button>}
 
       {/* ================= ADD TECHNICIAN MODAL ================= */}
 

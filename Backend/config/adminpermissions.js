@@ -5,7 +5,10 @@
  *
  * Oversight:
  * - Read-only access by default.
- * - Optional HOD complaint review permissions.
+ * - Legacy accounts may have review or assignment grants.
+ *
+ * Custom Permissions:
+ * - Oversight plus individually selected ticket actions.
  *
  * Full Access:
  * - All permissions in the catalogue.
@@ -67,9 +70,18 @@ const OPTIONAL_OVERSIGHT_PERMISSIONS = Object.freeze([
   PERMISSIONS.TICKETS_ASSIGN,
 ]);
 
+const CUSTOM_TICKET_ACTIONS = Object.freeze({
+  [PERMISSIONS.APPROVALS_APPROVE]: "Verify complaints",
+  [PERMISSIONS.APPROVALS_REJECT]: "Return complaints to HOD",
+  [PERMISSIONS.TICKETS_ASSIGN]: "Assign or reassign technicians",
+  [PERMISSIONS.TICKETS_UPDATE]: "Add internal remarks and reopen tickets",
+  [PERMISSIONS.TICKETS_CLOSE]: "Close or archive tickets",
+});
+
 module.exports = {
   PERMISSIONS,
   ALL_PERMISSIONS,
   PERMISSION_PROFILES,
   OPTIONAL_OVERSIGHT_PERMISSIONS,
+  CUSTOM_TICKET_ACTIONS,
 };

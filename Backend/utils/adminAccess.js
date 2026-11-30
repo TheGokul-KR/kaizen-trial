@@ -3,6 +3,8 @@
 const {
   ALL_PERMISSIONS,
   PERMISSION_PROFILES,
+  OPTIONAL_OVERSIGHT_PERMISSIONS,
+  CUSTOM_TICKET_ACTIONS,
 } = require("../config/adminpermissions");
 /**
  * Check whether the current user can grant a permission.
@@ -98,16 +100,38 @@ function validatePermissionAssignment(actor, requestedPermissions) {
   };
 }
 
-/**
- * Return the predefined permissions for a profile.
- */
-function getProfilePermissions(profile) {
-  return PERMISSION_PROFILES[profile] || null;
+function resolveAdministratorPermissions(profile, selection, existing) {
+  if (profile === "Full Access") return { permissions: [...ALL_PERMISSIONS] };
+  if (profile !== "Oversight" && profile !== "Custom Permissions") {
+    return { error: "Select View only, Custom ticket access or Full Access." };
+  }
+
+  const custom = profile === "Custom Permissions";
+  const available = custom ? Object.keys(CUSTOM_TICKET_ACTIONS) : OPTIONAL_OVERSIGHT_PERMISSIONS;
+  const base = PERMISSION_PROFILES.Oversight;
+  const grants = existing?.permissions || [];
+  if (selection === undefined && existing?.permissionProfile === profile) {
+    return { permissions: [...grants] };
+  }
+
+  if (selection === undefined && !custom) selection = [];
+  if (!Array.isArray(selection)) return { error: "Permissions must be provided as an array." };
+  const preserved = custom && existing?.permissionProfile === profile
+    ? grants.filter((permission) => !base.includes(permission) && !available.includes(permission))
+    : [];
+  if (selection.some((permission) => !available.includes(permission))) {
+    return { error: "One or more selected permissions are unavailable for this profile." };
+  }
+  if (custom && !selection.length && !preserved.length) {
+    return { error: "Select at least one ticket action, or choose View only." };
+  }
+
+  return { permissions: [...new Set([...base, ...selection, ...preserved])] };
 }
 
 module.exports = {
   canGrantPermission,
   hasAdminPermission,
   validatePermissionAssignment,
-  getProfilePermissions,
+  resolveAdministratorPermissions,
 };

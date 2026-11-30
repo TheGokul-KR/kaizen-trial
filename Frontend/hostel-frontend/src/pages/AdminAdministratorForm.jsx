@@ -10,17 +10,10 @@ import {
 } from "lucide-react";
 import api from "../services/api";
 
-const OVERSIGHT = [
-  "dashboard.view", "tickets.view", "technicians.view",
-  "hods.view", "oversight.view", "oversight.reports",
-];
-const FULL_ACCESS = [
-  ...OVERSIGHT,
-  "tickets.assign", "tickets.update", "tickets.close", "tickets.escalate",
-  "technicians.manage", "hods.manage",
-  "admins.view", "admins.create", "admins.edit", "admins.deactivate",
-  "permissions.view", "permissions.assign",
-  "approvals.review", "approvals.approve", "approvals.reject",
+const profiles = [
+  { name: "Oversight", label: "View only", description: "Read tickets, HOD and technician records, and oversight reports." },
+  { name: "Custom Permissions", label: "Custom ticket access", description: "View records and perform only the ticket actions you select." },
+  { name: "Full Access", label: "Full Access", description: "All administrator permissions, including account management." },
 ];
 
 const initialForm = {
@@ -30,7 +23,7 @@ const initialForm = {
   designation: "Principal",
   customDesignation: "",
   permissionProfile: "Oversight",
-  permissions: [...OVERSIGHT],
+  permissions: [],
 };
 
 /* Shared look (same as the Admin dashboard) */
@@ -49,6 +42,8 @@ export default function AdminAdministratorForm() {
 
   const [form, setForm] = useState(initialForm);
   const [currentAdmin, setCurrentAdmin] = useState(null);
+  const [catalogue, setCatalogue] = useState(null);
+  const [savedAccess, setSavedAccess] = useState(null);
   const [loading, setLoading] = useState(editing);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
@@ -86,7 +81,8 @@ export default function AdminAdministratorForm() {
         const accessResponse = await api.get("/admin/my-access");
         const adminAccess = accessResponse.data?.admin;
 
-        if (!adminAccess || !Array.isArray(adminAccess.permissions)) {
+        const { permissionProfiles, customTicketActions } = accessResponse.data;
+        if (!adminAccess || !Array.isArray(adminAccess.permissions) || !permissionProfiles?.Oversight || !customTicketActions) {
           throw new Error("Unable to verify administrator permissions.");
         }
 
@@ -110,11 +106,14 @@ export default function AdminAdministratorForm() {
           );
         }
 
-        if (!cancelled) {
-          setCurrentAdmin(adminAccess);
+        if (!editing) {
+          if (!cancelled) {
+            setCurrentAdmin(adminAccess);
+            setCatalogue({ permissionProfiles, customTicketActions, invitationEmailConfigured: accessResponse.data.invitationEmailConfigured });
+            setForm({ ...initialForm, permissions: permissionProfiles.Oversight });
+          }
+          return;
         }
-
-        if (!editing) return;
 
         const response = await api.get("/admin/administrators");
         const administrator = response.data?.administrators?.find(
@@ -130,6 +129,13 @@ export default function AdminAdministratorForm() {
         }
 
         if (!cancelled) {
+          const permissions = administrator.permissions || permissionProfiles.Oversight;
+          const profile = administrator.permissionProfile || "Oversight";
+          const baseline = new Set(permissionProfiles.Oversight);
+          const legacy = profile === "Oversight" && permissions.some((key) => !baseline.has(key));
+          setCurrentAdmin(adminAccess);
+          setCatalogue({ permissionProfiles, customTicketActions });
+          setSavedAccess({ profile, permissions, legacy });
           setForm({
             name: administrator.name || "",
             email: administrator.email || "",
@@ -151,13 +157,8 @@ export default function AdminAdministratorForm() {
                   ].includes(administrator.designation)
                   ? administrator.designation || ""
                   : "",
-            permissionProfile:
-              administrator.permissionProfile === "Full Access"
-                ? "Full Access"
-                : "Oversight",
-            permissions: Array.isArray(administrator.permissions)
-              ? [...administrator.permissions]
-              : [...OVERSIGHT],
+            permissionProfile: profile,
+            permissions: [...permissions],
           });
         }
       } catch (err) {
@@ -180,70 +181,34 @@ export default function AdminAdministratorForm() {
     };
   }, [editing, id]);
 
+  const basePermissions = catalogue?.permissionProfiles.Oversight || [];
+  const fullPermissions = catalogue?.permissionProfiles["Full Access"] || [];
+  const customActions = Object.entries(catalogue?.customTicketActions || {});
+  const emailUnavailable = !editing && catalogue?.invitationEmailConfigured === false;
+  const canAssignPermissions = currentAdmin?.isInitialAdmin || currentAdmin?.permissions.includes("permissions.assign");
+  const allowsGrant = (key) => currentAdmin?.isInitialAdmin || (canAssignPermissions && currentAdmin.permissions.includes(key));
+  const canSelectProfile = (profile) => {
+    if (!canAssignPermissions) return false;
+    if (profile === "Full Access") return currentAdmin?.isInitialAdmin === true;
+    return basePermissions.every(allowsGrant);
+  };
+
   function changeProfile(profile) {
-    const isInitialAdmin = currentAdmin?.isInitialAdmin === true;
-
-    if (profile === "Full Access" && !isInitialAdmin) {
-      setError("Only the initial administrator can grant Full Access.");
-      return;
-    }
-
-    const basePermissions =
-      profile === "Full Access" ? FULL_ACCESS : OVERSIGHT;
-
-    const allowedPermissions = new Set(
-      isInitialAdmin ? FULL_ACCESS : currentAdmin?.permissions || []
-    );
-
-    const unavailable = basePermissions.filter(
-      (permission) => !allowedPermissions.has(permission)
-    );
-
-    if (unavailable.length > 0) {
-      setError(
-        "You cannot assign permissions that are not granted to your own account."
-      );
-      return;
-    }
-
+    if (!canSelectProfile(profile)) return;
     setError("");
-
     setForm((previous) => {
-      const optionalApprovals = [
-        "approvals.review",
-        "tickets.assign",
-      ];
-
-      const preservedApprovals =
-        profile === "Oversight"
-          ? previous.permissions.filter((permission) =>
-              optionalApprovals.includes(permission)
-            )
-          : [];
-
-      const permissions = [
-        ...new Set([...basePermissions, ...preservedApprovals]),
-      ];
-
-      const unauthorized = permissions.some(
-        (permission) => !allowedPermissions.has(permission)
-      );
-
-      if (unauthorized) {
-        setError("You cannot assign permissions you are not authorised to grant.");
-        return previous;
-      }
-
-      return {
-        ...previous,
-        permissionProfile: profile,
-        permissions,
-      };
+      if (profile === previous.permissionProfile && profile !== "Oversight") return previous;
+      const selected = profile === "Custom Permissions" && previous.permissionProfile !== "Full Access"
+        ? previous.permissions.filter((key) => Object.hasOwn(catalogue.customTicketActions, key))
+        : [];
+      const permissions = profile === "Full Access" ? fullPermissions : [...basePermissions, ...selected];
+      return { ...previous, permissionProfile: profile, permissions };
     });
   }
 
   async function handleSubmit(event) {
     event.preventDefault();
+    if (saving || success || emailUnavailable) return;
     setError("");
     setSuccess("");
 
@@ -269,38 +234,17 @@ export default function AdminAdministratorForm() {
       return;
     }
 
-    if (
-      !currentAdmin.isInitialAdmin &&
-      !currentAdmin.permissions.includes("permissions.assign")
-    ) {
-      const permissionsChanged = editing
-        ? form.permissions.some(
-            (permission) =>
-              !currentAdmin.permissions.includes(permission)
-          )
-        : true;
-
-      if (permissionsChanged) {
-        setError(
-          "You need permission-management access to assign permissions to another administrator."
-        );
-        return;
-      }
-    }
-
-    const allowedPermissions = new Set(
-      currentAdmin.isInitialAdmin
-        ? FULL_ACCESS
-        : currentAdmin.permissions
-    );
-
-    if (form.permissions.some((permission) => !allowedPermissions.has(permission))) {
-      setError("Remove permissions you are not authorised to assign.");
+    const current = new Set(form.permissions);
+    const saved = new Set(savedAccess?.permissions || []);
+    const changes = [...current].filter((key) => !saved.has(key)).concat([...saved].filter((key) => !current.has(key)));
+    const accessChanged = !editing || changes.length > 0 || savedAccess?.profile !== form.permissionProfile;
+    if (accessChanged && (!canAssignPermissions || changes.some((key) => !allowsGrant(key)))) {
+      setError("You cannot change permissions outside your own authority.");
       return;
     }
-
-    if (form.permissions.length === 0) {
-      setError("Select at least one permission.");
+    const selectedActions = customActions.filter(([key]) => current.has(key)).map(([key]) => key);
+    if (accessChanged && form.permissionProfile === "Custom Permissions" && !selectedActions.length) {
+      setError("Select at least one ticket action, or choose View only.");
       return;
     }
 
@@ -315,12 +259,7 @@ export default function AdminAdministratorForm() {
         form.designation === "Management Representative"
           ? form.customDesignation.trim()
           : "",
-      permissions:
-        form.permissionProfile === "Oversight"
-          ? form.permissions.filter(
-              (permission) => !OVERSIGHT.includes(permission)
-            )
-          : [...new Set(form.permissions)],
+      permissions: accessChanged ? (form.permissionProfile === "Custom Permissions" ? selectedActions : []) : undefined,
     };
 
     try {
@@ -333,11 +272,7 @@ export default function AdminAdministratorForm() {
           (editing ? "Administrator updated." : "Administrator created.")
       );
 
-      if (!editing) {
-        setTimeout(() => navigate("/admin/administrators"), 900);
-      } else {
-        setTimeout(() => navigate("/admin/administrators"), 900);
-      }
+      setTimeout(() => navigate("/admin/administrators"), 900);
     } catch (err) {
       setError(
         err.response?.data?.message ||
@@ -403,6 +338,11 @@ export default function AdminAdministratorForm() {
         </header>
 
         <form onSubmit={handleSubmit} className={`${CARD} mt-4 space-y-6 p-4 sm:p-6`}>
+          {emailUnavailable && (
+            <p role="status" className="rounded-2xl border border-amber-200 bg-amber-50 p-3.5 text-sm text-amber-900">
+              Activation emails need a configured sender. Contact the KAIZEN hosting administrator before creating an account.
+            </p>
+          )}
           {error && (
             <div
               role="alert"
@@ -506,18 +446,9 @@ export default function AdminAdministratorForm() {
 
           <section>
             <h2 className="mb-3 text-[15px] font-extrabold">Access profile</h2>
-            <div className="grid gap-3 sm:grid-cols-2">
-              {[
-                {
-                  name: "Oversight",
-                  description: "Dashboard, tickets, HODs, technicians and reports.",
-                },
-                {
-                  name: "Full Access",
-                  description: "All configured administrator permissions.",
-                },
-              ].map((profile) => {
-                const selected = form.permissionProfile === profile.name;
+            <div className="grid gap-3 sm:grid-cols-3">
+              {profiles.map((profile) => {
+                const selected = form.permissionProfile === profile.name && !(profile.name === "Oversight" && form.permissions.some((key) => !basePermissions.includes(key)));
 
                 return (
                   <button
@@ -525,7 +456,8 @@ export default function AdminAdministratorForm() {
                     key={profile.name}
                     onClick={() => changeProfile(profile.name)}
                     aria-pressed={selected}
-                    className={`relative cursor-pointer rounded-[18px] border p-4 text-left transition focus:outline-none focus:ring-4 focus:ring-teal-500/25 ${
+                    disabled={saving || !canSelectProfile(profile.name)}
+                    className={`relative cursor-pointer rounded-[18px] border p-4 text-left transition focus:outline-none focus:ring-4 focus:ring-teal-500/25 disabled:cursor-not-allowed disabled:opacity-60 ${
                       selected
                         ? "border-transparent bg-gradient-to-br from-[#0f766e] to-[#0d9488] text-white shadow-[0_18px_34px_-18px_rgba(13,148,136,0.9)]"
                         : "border-slate-200 bg-white hover:-translate-y-0.5 hover:border-teal-300 hover:shadow-[0_14px_30px_-14px_rgba(13,148,136,0.5)]"
@@ -541,7 +473,7 @@ export default function AdminAdministratorForm() {
                       <ShieldCheck size={20} />
                     </span>
                     <span className="block text-[15px] font-extrabold">
-                      {profile.name}
+                      {profile.label}
                     </span>
                     <span
                       className={`mt-1 block text-xs leading-5 ${
@@ -555,21 +487,17 @@ export default function AdminAdministratorForm() {
               })}
             </div>
 
-            {form.permissionProfile === "Oversight" && (
-              <div className="mt-3 rounded-[18px] border border-teal-100 bg-[#f4fbfa] p-3.5 sm:p-4">
-                <p className="mb-2 text-[13px] font-bold">Optional permissions</p>
+            {savedAccess?.legacy && form.permissionProfile === "Oversight" && form.permissions.some((key) => !basePermissions.includes(key)) && (
+              <p className="mt-3 text-sm text-slate-600">This account has older optional grants. Select View only to remove them, or Custom ticket access to set its ticket actions.</p>
+            )}
 
-                {[
-                  ["approvals.review", "Verify / review complaints"],
-                  ["tickets.assign", "Assign complaints to technicians"],
-                ].map(([key, label]) => {
+            {form.permissionProfile === "Custom Permissions" && (
+              <div className="mt-3 rounded-[18px] border border-teal-100 bg-[#f4fbfa] p-3.5 sm:p-4">
+                <p className="mb-2 text-[13px] font-bold">Allowed ticket actions</p>
+
+                {customActions.map(([key, label]) => {
                   const checked = form.permissions.includes(key);
-                  const disabled =
-                    saving ||
-                    !currentAdmin ||
-                    (!currentAdmin.isInitialAdmin &&
-                      (!currentAdmin.permissions.includes("permissions.assign") ||
-                        !currentAdmin.permissions.includes(key)));
+                  const disabled = saving || !allowsGrant(key);
 
                   return (
                     <label
@@ -610,8 +538,7 @@ export default function AdminAdministratorForm() {
             )}
 
             <p className="mt-3 text-xs text-slate-500">
-              {form.permissions.length} permissions selected. Server-side
-              authorization remains authoritative.
+              {form.permissions.length} permissions selected
             </p>
           </section>
 
@@ -624,7 +551,7 @@ export default function AdminAdministratorForm() {
             </Link>
             <button
               type="submit"
-              disabled={saving}
+              disabled={saving || Boolean(success) || !currentAdmin || emailUnavailable || (!editing && !canAssignPermissions)}
               className="inline-flex h-11 cursor-pointer items-center justify-center gap-2 rounded-full bg-teal-600 px-6 text-xs font-bold text-white shadow-md shadow-teal-700/25 transition hover:bg-teal-700 active:scale-95 disabled:cursor-not-allowed disabled:opacity-60"
             >
               {saving ? (

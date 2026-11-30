@@ -444,6 +444,7 @@ export default function AdminComplaintDetail() {
   const navigate = useNavigate();
 
   const [ticket, setTicket] = useState(null);
+  const [adminAccess, setAdminAccess] = useState(null);
   const [loading, setLoading] = useState(true);
   const [actionLoading, setActionLoading] = useState(false);
 
@@ -459,6 +460,19 @@ export default function AdminComplaintDetail() {
 
   const [modal, setModal] = useState(null);
   const [previewAttachment, setPreviewAttachment] = useState(null);
+
+  useEffect(() => {
+    const request = new AbortController();
+    api.get("/admin/my-access", { signal: request.signal })
+      .then(({ data }) => setAdminAccess(data.admin))
+      .catch(() => {});
+    return () => request.abort();
+  }, []);
+
+  const hasPermission = (permission) =>
+    adminAccess?.isInitialAdmin === true || adminAccess?.permissions?.includes(permission) === true;
+  const canAssignTechnicians = hasPermission("tickets.assign") && hasPermission("technicians.view");
+  const canEditTicket = hasPermission("tickets.update");
 
   /* UI-ONLY: light color-scheme + page font. Restored on unmount. */
   useEffect(() => {
@@ -701,14 +715,14 @@ export default function AdminComplaintDetail() {
       "In Progress",
     ];
 
-    if (ticket && assignmentStatuses.includes(ticket.status)) {
+    if (canAssignTechnicians && assignmentStatuses.includes(ticket?.status)) {
       loadTechnicianSuggestions();
       return;
     }
 
     setTechnicians([]);
     setSelectedTechnician("");
-  }, [ticket?._id, ticket?.status]);
+  }, [canAssignTechnicians, ticket?._id, ticket?.status]);
 
   const handleAssignTechnician = async () => {
     if (!selectedTechnician) {
@@ -789,17 +803,17 @@ const isOverdue =
   etaTime < Date.now();
 
 
-  const canVerify = currentStatus === "Admin Review";
-  const canReturn =
-    currentStatus === "Admin Review" || currentStatus === "Verified";
-  const canAssign = [
+  const canVerify = hasPermission("approvals.approve") && currentStatus === "Admin Review";
+  const canReturn = hasPermission("approvals.reject") &&
+    (currentStatus === "Admin Review" || currentStatus === "Verified");
+  const canAssign = canAssignTechnicians && [
     "Ready for Assignment",
     "Assigned",
     "Accepted",
     "In Progress",
   ].includes(currentStatus);
-  const canClose = currentStatus === "Completed";
-  const canReopen = [
+  const canClose = hasPermission("tickets.close") && currentStatus === "Completed";
+  const canReopen = canEditTicket && [
     "Completed",
     "Closed",
     "Resolution Rejected",
@@ -1917,7 +1931,7 @@ const isOverdue =
 
             {/* ADMIN REMARKS */}
             <Section title="Administrative Remark" icon={MessageSquare} delay={240}>
-              <div className="space-y-2.5">
+              {canEditTicket ? <div className="space-y-2.5">
                 <textarea
                   value={remark}
                   onChange={(event) => setRemark(event.target.value)}
@@ -1934,7 +1948,11 @@ const isOverdue =
                   {actionLoading ? <Loader2 size={14} className="animate-spin" /> : <Send size={14} />}
                   Save Administrative Remark
                 </button>
-              </div>
+              </div> : (
+                <p className="whitespace-pre-wrap break-words text-sm text-slate-700">
+                  {ticket.adminRemark || "No administrative remark."}
+                </p>
+              )}
             </Section>
 
             {/* RETURNED TO HOD INFO */}

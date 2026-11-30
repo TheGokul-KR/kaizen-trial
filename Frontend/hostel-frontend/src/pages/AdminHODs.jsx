@@ -661,7 +661,9 @@ const permanentlyDeleteHOD = async (hod) => {
               HOD Management
             </h1>
             <p className="truncate text-[11px] text-white/75 sm:text-xs">
-              Replacing an HOD? Deactivate the outgoing HOD, then select Add HOD and invite the replacement for the same department. Once activated, they can review open department tickets.
+              {canManageHODs
+                ? "Replacing an HOD? Deactivate the outgoing HOD and invite the replacement for the same department."
+                : "View department heads and account status."}
             </p>
           </div>
 
@@ -677,14 +679,14 @@ const permanentlyDeleteHOD = async (hod) => {
               <span className="hidden sm:inline">Refresh</span>
             </button>
 
-            <button
+            {canManageHODs && <button
               type="button"
               onClick={() => openCreateForm()}
               className="flex h-9 cursor-pointer items-center justify-center gap-1.5 rounded-full bg-white px-3.5 text-[11px] font-extrabold text-teal-700 shadow-lg shadow-black/10 transition active:scale-95"
             >
               <Plus size={15} />
               <span>Add HOD</span>
-            </button>
+            </button>}
           </div>
         </div>
       </header>
@@ -878,6 +880,7 @@ const permanentlyDeleteHOD = async (hod) => {
                 No HOD accounts found
               </h3>
 
+              {canManageHODs && <>
               <p className="mx-auto mt-1 max-w-sm text-xs leading-5 text-slate-500">
                 Create a department HOD account to begin the
                 onboarding process.
@@ -891,6 +894,7 @@ const permanentlyDeleteHOD = async (hod) => {
                 <UserPlus size={15} />
                 Add HOD
               </button>
+              </>}
             </div>
           ) : (
             <div className="grid gap-3 lg:grid-cols-2 2xl:grid-cols-3">
@@ -975,7 +979,7 @@ const permanentlyDeleteHOD = async (hod) => {
 
                   {/* Actions */}
 
-                  <div className="mt-auto flex flex-wrap items-center gap-2">
+                  {canManageHODs && <div className="mt-auto flex flex-wrap items-center gap-2">
                     {canManageHODs && !hod.isActive && !hods.some(current => current.isActive && current.department === hod.department) && (
                       <button type="button" onClick={() => openCreateForm(hod.department)}
                         className="inline-flex h-10 items-center gap-2 rounded-full bg-teal-50 px-4 text-xs font-bold text-teal-700 hover:bg-teal-100">
@@ -1072,7 +1076,7 @@ const permanentlyDeleteHOD = async (hod) => {
                     >
                       <Trash2 size={15} />
                     </button>
-                  </div>
+                  </div>}
                 </motion.div>
               ))}
             </div>

@@ -3,18 +3,19 @@ const crypto = require("crypto");
 const User = require("../models/User");
 const Complaint = require("../models/complaint");
 const { sendEmail } = require("../utils/mailer");
+const { escapeHtml } = require("../utils/emailTemplate");
 const { presentTicket } = require("../utils/ticketMedia");
 const { activeAssignments, withTechnicianWorkload } = require("../utils/technicianWorkload");
 
 const {
   ALL_PERMISSIONS,
   PERMISSION_PROFILES,
-  OPTIONAL_OVERSIGHT_PERMISSIONS,
+  CUSTOM_TICKET_ACTIONS,
 } = require("../config/adminpermissions");
 
 const {
   validatePermissionAssignment,
-  getProfilePermissions,
+  resolveAdministratorPermissions,
 } = require("../utils/adminAccess");
 
 // ============================================================
@@ -22,6 +23,9 @@ const {
 // ============================================================
 
 const ALLOWED_DEPARTMENTS = ["cse", "ece", "eee", "civil"];
+const adminInviteEmailConfigured = () => Boolean(
+  process.env.BREVO_API_KEY?.trim() && process.env.BREVO_SENDER_EMAIL?.trim()
+);
 
 function normalizeSkills(skills) {
   if (Array.isArray(skills)) {
@@ -689,20 +693,20 @@ Indira Gandhi Institute of Engineering and Technology
   <div style="max-width: 600px; margin: 20px auto; background: #ffffff; border-radius: 12px; padding: 30px;">
     <h2 style="color: #111827;">KAIZEN</h2>
 
-    <p>Dear <strong>${name}</strong>,</p>
+    <p>Dear <strong>${escapeHtml(name)}</strong>,</p>
 
     <p>An administrator account has been created for you.</p>
 
     <p>
-      <strong>Designation:</strong> ${displayDesignation}<br />
-      <strong>Email:</strong> ${email}
+      <strong>Designation:</strong> ${escapeHtml(displayDesignation)}<br />
+      <strong>Email:</strong> ${escapeHtml(email)}
     </p>
 
     <p>Use the button below to activate your account and create your password.</p>
 
     <p style="text-align: center; margin: 30px 0;">
       <a
-        href="${activationUrl}"
+        href="${escapeHtml(activationUrl)}"
         style="display: inline-block; background: #111827; color: #ffffff; text-decoration: none; padding: 13px 24px; border-radius: 8px; font-weight: bold;"
       >
         Activate Administrator Account
@@ -2168,6 +2172,9 @@ exports.getMyAdminAccess = async (req, res) => {
         isInitialAdmin,
         permissions: effectivePermissions,
       },
+      permissionProfiles: PERMISSION_PROFILES,
+      customTicketActions: CUSTOM_TICKET_ACTIONS,
+      ...(isInitialAdmin && { invitationEmailConfigured: adminInviteEmailConfigured() }),
     });
   } catch (error) {
     console.error("GET MY ADMIN ACCESS ERROR:", error);
@@ -2248,79 +2255,16 @@ exports.addAdministrator = async (req, res) => {
       });
     }
 
-    // 3. Only the two new profiles are supported
-    const allowedProfiles = ["Oversight", "Full Access"];
-
-    if (!allowedProfiles.includes(permissionProfile)) {
-      return res.status(400).json({
-        message:
-          "Invalid permission profile. Select Oversight or Full Access.",
-      });
+    if (permissionProfile === "Full Access" && !req.user.isInitialAdmin) {
+      return res.status(403).json({ message: "Only the initial administrator can grant Full Access." });
     }
-
-    // 4. Resolve permissions securely
-    let requestedPermissions = [];
-
-    if (permissionProfile === "Full Access") {
-      // Only the permanent initial Admin may grant Full Access.
-      if (req.user?.isInitialAdmin !== true) {
-        return res.status(403).json({
-          message:
-            "Only the initial administrator can grant Full Access.",
-        });
-      }
-
-      requestedPermissions = [...ALL_PERMISSIONS];
-    } else {
-      // Oversight starts with the predefined read-only permissions.
-      const basePermissions = getProfilePermissions("Oversight");
-
-      if (!Array.isArray(basePermissions)) {
-        return res.status(500).json({
-          message: "The Oversight permission profile is misconfigured.",
-        });
-      }
-
-      // Optional permissions must be from the approved HOD-review list.
-      if (
-        permissions !== undefined &&
-        !Array.isArray(permissions)
-      ) {
-        return res.status(400).json({
-          message: "Permissions must be provided as an array.",
-        });
-      }
-
-      const selectedOptionalPermissions = [
-        ...new Set(permissions || []),
-      ];
-
-      const invalidOptionalPermissions =
-        selectedOptionalPermissions.filter(
-          (permission) =>
-            !OPTIONAL_OVERSIGHT_PERMISSIONS.includes(permission)
-        );
-
-      if (invalidOptionalPermissions.length > 0) {
-        return res.status(400).json({
-          message:
-            "Oversight administrators can only receive the approved optional HOD-review permissions.",
-          invalidPermissions: invalidOptionalPermissions,
-        });
-      }
-
-      requestedPermissions = [
-        ...new Set([
-          ...basePermissions,
-          ...selectedOptionalPermissions,
-        ]),
-      ];
-    }
+    const resolved = resolveAdministratorPermissions(permissionProfile, permissions);
+    if (resolved.error) return res.status(400).json({ message: resolved.error });
 
     // Validate the final permission list.
     const permissionValidation = validatePermissionAssignment(
       req.user,
-      requestedPermissions
+      resolved.permissions
     );
 
     if (!permissionValidation.valid) {
@@ -2343,6 +2287,10 @@ exports.addAdministrator = async (req, res) => {
       return res.status(409).json({
         message: "An account with this email already exists.",
       });
+    }
+
+    if (!adminInviteEmailConfigured()) {
+      return res.status(503).json({ message: "Administrator invitations require a configured email sender. Contact the KAIZEN hosting administrator." });
     }
 
     // 6. Generate the activation token
@@ -2552,56 +2500,9 @@ if (
         ? administrator.permissionProfile
         : permissionProfile;
 
-    if (!["Oversight", "Full Access"].includes(cleanProfile)) {
-      return res.status(400).json({
-        message: "Select Oversight or Full Access.",
-      });
-    }
-
-    let requestedPermissions = [];
-
-    if (cleanProfile === "Full Access") {
-      requestedPermissions = [...ALL_PERMISSIONS];
-    } else {
-      const basePermissions = getProfilePermissions("Oversight");
-
-      if (!Array.isArray(basePermissions)) {
-        return res.status(500).json({
-          message: "The Oversight permission profile is misconfigured.",
-        });
-      }
-
-      // Preserve existing optional permissions when none were supplied.
-      const optionalPermissions =
-        permissions === undefined
-          ? (administrator.permissions || []).filter((permission) =>
-              OPTIONAL_OVERSIGHT_PERMISSIONS.includes(permission)
-            )
-          : permissions;
-
-      if (!Array.isArray(optionalPermissions)) {
-        return res.status(400).json({
-          message: "Permissions must be provided as an array.",
-        });
-      }
-
-      const invalidOptionalPermissions = optionalPermissions.filter(
-        (permission) =>
-          !OPTIONAL_OVERSIGHT_PERMISSIONS.includes(permission)
-      );
-
-      if (invalidOptionalPermissions.length > 0) {
-        return res.status(400).json({
-          message:
-            "Oversight administrators can only receive approved optional HOD-review permissions.",
-          invalidPermissions: invalidOptionalPermissions,
-        });
-      }
-
-      requestedPermissions = [
-        ...new Set([...basePermissions, ...optionalPermissions]),
-      ];
-    }
+    const resolved = resolveAdministratorPermissions(cleanProfile, permissions, administrator);
+    if (resolved.error) return res.status(400).json({ message: resolved.error });
+    const requestedPermissions = resolved.permissions;
 
     const existing = new Set(administrator.permissions || []);
     const desired = new Set(requestedPermissions);
@@ -2697,6 +2598,9 @@ if (
 // ============================================================
 
 exports.resendAdministratorActivation = async (req, res) => {
+  if (!adminInviteEmailConfigured()) {
+    return res.status(503).json({ message: "Administrator invitations require a configured email sender. Contact the KAIZEN hosting administrator." });
+  }
   const administrator = await User.findOne({
     _id: req.params.id, role: "Admin", isActive: true, accountActivated: false, isDeleted: { $ne: true },
   }).select("+activationTokenHash +activationTokenExpiresAt");
@@ -2715,7 +2619,8 @@ exports.resendAdministratorActivation = async (req, res) => {
     await User.updateOne({ ...filter, activationTokenHash: tokenHash }, { $set: {
       activationTokenHash: administrator.activationTokenHash, activationTokenExpiresAt: administrator.activationTokenExpiresAt,
     } });
-    throw error;
+    console.error("Administrator activation resend failed:", error.message);
+    return res.status(502).json({ message: "The email service did not send the new invitation. Try again later." });
   }
   return res.json({ message: "Administrator activation email sent." });
 };

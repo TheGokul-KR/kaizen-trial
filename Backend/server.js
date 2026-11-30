@@ -16,8 +16,26 @@ const {
 
 require("dotenv").config();
 const serveTrialWebsite = process.env.KAIZEN_TRIAL_WEB === "1";
+const serveProductionWebsite = process.env.KAIZEN_PRODUCTION_WEB === "1";
+const serveWebsite = serveTrialWebsite || serveProductionWebsite;
 if (serveTrialWebsite && process.env.RENDER_EXTERNAL_URL) {
   process.env.FRONTEND_URL = process.env.RENDER_EXTERNAL_URL;
+}
+if (serveProductionWebsite) {
+  if (serveTrialWebsite) throw new Error("Choose only one KAIZEN website deployment mode.");
+  const required = [
+    "MONGO_URI", "JWT_SECRET", "FRONTEND_URL",
+    "IMAGEKIT_PRIVATE_KEY", "IMAGEKIT_URL_ENDPOINT",
+    "BREVO_API_KEY", "BREVO_SENDER_EMAIL",
+    "VAPID_PUBLIC_KEY", "VAPID_PRIVATE_KEY", "VAPID_SUBJECT",
+  ];
+  const missing = required.filter((key) => !process.env[key]?.trim());
+  if (missing.length) throw new Error("Missing production configuration: " + missing.join(", "));
+  if (process.env.NODE_ENV !== "production") throw new Error("Production KAIZEN requires NODE_ENV=production.");
+  const site = URL.parse(process.env.FRONTEND_URL);
+  if (site?.protocol !== "https:" || site.origin !== process.env.FRONTEND_URL) {
+    throw new Error("FRONTEND_URL must be the public HTTPS origin without a trailing slash.");
+  }
 }
 require("./db");
 
@@ -91,7 +109,7 @@ app.get("/uploads/:filename", serveLegacyAttachment(uploadDir));
 // HEALTH CHECK
 // ============================================================
 
-if (!serveTrialWebsite) {
+if (!serveWebsite) {
   app.get("/", (_req, res) => {
     res.json({
       message: "IIET Engineering Block Complaint Management API",
@@ -213,7 +231,7 @@ io.on("connection", (socket) => {
 });
 app.use("/api/push", pushRoutes);
 
-if (serveTrialWebsite) {
+if (serveWebsite) {
   const webDir = path.resolve(__dirname, "../Frontend/hostel-frontend/dist");
   const introFile = path.resolve(webDir, "../src/startup/intro.js");
   const introScript = fs.readFileSync(introFile, "utf8").replace(/\r\n/g, "\n").trim();
@@ -222,7 +240,7 @@ if (serveTrialWebsite) {
     .map(value => value?.trim())
     .filter(value => /^(?:[0-9a-f]{64}|(?:[0-9a-f]{2}:){31}[0-9a-f]{2})$/i.test(value || ""))
     .map(value => value.replace(/:/g, "").toUpperCase().match(/.{2}/g).join(":"));
-  if (fingerprints.length) {
+  if (serveTrialWebsite && fingerprints.length) {
     app.get("/.well-known/assetlinks.json", (_req, res) => res.json([{
       relation: ["delegate_permission/common.handle_all_urls"],
       target: {

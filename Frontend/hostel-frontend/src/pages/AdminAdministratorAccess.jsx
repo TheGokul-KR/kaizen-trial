@@ -1,34 +1,30 @@
+import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
-import { ArrowLeft, ShieldCheck, LockKeyhole } from "lucide-react";
-
-const profiles = [
-  {
-    name: "Oversight",
-    description: "Read-oriented access for institutional oversight.",
-    permissions: [
-      "dashboard.view", "tickets.view", "technicians.view",
-      "hods.view", "oversight.view", "oversight.reports",
-    ],
-  },
-  {
-    name: "Full Access",
-    description: "All permissions configured for administrator accounts.",
-    permissions: [
-      "dashboard.view", "tickets.view", "tickets.assign", "tickets.update",
-      "tickets.close", "tickets.escalate", "technicians.view",
-      "technicians.manage", "hods.view", "hods.manage", "admins.view",
-      "admins.create", "admins.edit", "admins.deactivate",
-      "permissions.view", "permissions.assign", "oversight.view",
-      "oversight.reports", "approvals.review", "approvals.approve",
-      "approvals.reject",
-    ],
-  },
-];
+import { ArrowLeft, ShieldCheck } from "lucide-react";
+import api from "../services/api";
 
 const card =
   "rounded-[22px] border border-[#d7e8e5] bg-white shadow-[0_10px_26px_-18px_rgba(13,148,136,0.35)]";
 
 export default function AdminAdministratorAccess() {
+  const [catalogue, setCatalogue] = useState(null);
+  const [error, setError] = useState("");
+
+  useEffect(() => {
+    const request = new AbortController();
+    api.get("/admin/my-access", { signal: request.signal })
+      .then(({ data }) => setCatalogue(data))
+      .catch(() => {
+        if (!request.signal.aborted) setError("Couldn’t load the administrator access profiles.");
+      });
+    return () => request.abort();
+  }, []);
+
+  const profiles = catalogue ? [
+    ["View only", "Read tickets, technician and HOD records, and reports.", catalogue.permissionProfiles.Oversight],
+    ["Custom ticket access", "Includes View only. Choose which of these ticket actions to allow.", Object.values(catalogue.customTicketActions)],
+    ["Full Access", "Includes account management. Only the initial administrator can grant this profile.", catalogue.permissionProfiles["Full Access"]],
+  ] : [];
   return (
     <main
       className="min-h-screen bg-[#e6f7f5] px-4 py-7 text-[#0f2f3a] antialiased sm:px-8"
@@ -52,33 +48,26 @@ export default function AdminAdministratorAccess() {
             Access Profiles &amp; Permissions
           </h1>
           <p className="mt-2 max-w-2xl text-sm leading-6 text-[#e0f5f1]">
-            Review the predefined profiles used by administrator accounts.
+            Compare the access options for administrator accounts.
           </p>
         </header>
 
-        <div className="mt-6 grid gap-5 md:grid-cols-2">
-          {profiles.map((profile) => (
-            <section key={profile.name} className={`${card} min-w-0 p-5 sm:p-6`}>
+        {!catalogue && <p className="mt-6 text-sm" role="status">{error || "Loading access profiles…"}</p>}
+        <div className="mt-6 grid gap-5 md:grid-cols-3">
+          {profiles.map(([name, description, permissions]) => (
+            <section key={name} className={`${card} min-w-0 p-5 sm:p-6`}>
               <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-[#eef8f7] text-[#0f766e]">
                 <ShieldCheck size={26} />
               </div>
-              <h2 className="mt-4 text-xl font-bold">{profile.name}</h2>
+              <h2 className="mt-4 text-xl font-bold">{name}</h2>
               <p className="mt-2 text-sm leading-6 text-[#58727a]">
-                {profile.description}
+                {description}
               </p>
-              <div className="mt-5 flex items-center justify-between gap-3 border-t border-[#e8f2f0] pt-4">
-                <span className="text-sm font-semibold text-[#35545c]">
-                  Configured permissions
-                </span>
-                <span className="rounded-full bg-[#eef8f7] px-3 py-1 text-sm font-extrabold text-[#0f766e]">
-                  {profile.permissions.length}
-                </span>
-              </div>
               <ul className="mt-3 space-y-2">
-                {profile.permissions.map((permission) => (
+                {permissions.map((permission) => (
                   <li
                     key={permission}
-                    className="break-all rounded-xl border border-[#e8f2f0] bg-[#f6fbfa] px-3 py-2 font-mono text-xs text-[#35545c]"
+                    className="break-words rounded-xl border border-[#e8f2f0] bg-[#f6fbfa] px-3 py-2 text-xs text-[#35545c]"
                   >
                     {permission}
                   </li>
@@ -86,15 +75,6 @@ export default function AdminAdministratorAccess() {
               </ul>
             </section>
           ))}
-        </div>
-
-        <div className="mt-5 flex items-start gap-3 rounded-[18px] border border-amber-200 bg-amber-50 p-4 text-sm leading-6 text-amber-900">
-          <LockKeyhole size={19} className="mt-0.5 shrink-0" />
-          <p>
-            This page documents the existing profiles; it does not change
-            server permissions. The backend remains responsible for validating
-            all permission assignments.
-          </p>
         </div>
 
         <footer className="py-7 text-center text-xs text-[#82999e]">
