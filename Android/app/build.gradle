@@ -2,15 +2,22 @@ plugins {
     id 'com.android.application' version '8.13.2'
 }
 
-def originText = providers.gradleProperty('kaizenTrialOrigin')
+def productionOrigin = providers.gradleProperty('kaizenProductionOrigin')
+    .orElse(providers.environmentVariable('KAIZEN_PRODUCTION_ORIGIN'))
+    .getOrElse('')
+def trialOrigin = providers.gradleProperty('kaizenTrialOrigin')
     .orElse(providers.environmentVariable('KAIZEN_TRIAL_ORIGIN'))
     .getOrElse('')
 
-def origin = URI.create(originText)
+if (productionOrigin && trialOrigin) {
+    throw new GradleException('Set only one KAIZEN website origin per build.')
+}
+def production = !productionOrigin.isEmpty()
+def origin = URI.create(production ? productionOrigin : trialOrigin)
 if (origin.scheme != 'https' || !origin.host || origin.userInfo ||
         origin.port != -1 || origin.query || origin.fragment ||
         !(origin.path in ['', '/'])) {
-    throw new GradleException('Set kaizenTrialOrigin to the HTTPS origin of the KAIZEN trial website.')
+    throw new GradleException('Set kaizenProductionOrigin or kaizenTrialOrigin to a KAIZEN HTTPS website origin.')
 }
 
 def site = 'https://' + origin.host.toLowerCase(Locale.ROOT)
@@ -19,11 +26,11 @@ android {
     compileSdk 36
 
     defaultConfig {
-        applicationId 'com.kaizen.iiet.trial'
+        applicationId (production ? 'com.kaizen.iiet' : 'com.kaizen.iiet.trial')
         minSdk 24
         targetSdk 36
-        versionCode 6
-        versionName '1.4.0-trial'
+        versionCode (production ? 1 : 6)
+        versionName (production ? '1.0.0' : '1.4.0-trial')
 
         manifestPlaceholders = [kaizenHost: origin.host.toLowerCase(Locale.ROOT)]
         resValue 'string', 'kaizen_launch_url', site + '/'
