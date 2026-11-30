@@ -1,4 +1,5 @@
 .kaizen-intro {
+  box-sizing: border-box;
   position: fixed;
   inset: 0;
   margin: 0;
@@ -23,6 +24,8 @@
   animation: kaizen-intro-fade 160ms ease-in 1.78s both;
 }
 
+.kaizen-intro:not([open]) { display: none; }
+
 .kaizen-intro::backdrop { background: transparent; }
 .kaizen-intro[data-leaving] { animation: kaizen-intro-skip 140ms ease-out both; }
 
@@ -36,11 +39,31 @@
   border: 1px solid #fafbf55a;
   border-radius: 999px;
   background: #fafbf517;
+  color: inherit;
   font-size: .875rem;
   font-weight: 600;
 }
 
 .kaizen-intro-skip:focus-visible { outline: 2px solid #d9f876; outline-offset: 3px; }
+
+.kaizen-intro .kaizen-driver {
+  position: relative;
+  width: 17px;
+  height: 2px;
+  border-radius: 2px;
+  background: currentColor;
+  transform: rotate(-45deg);
+}
+.kaizen-intro .kaizen-driver::before {
+  position: absolute;
+  top: -2px;
+  left: 0;
+  width: 8px;
+  height: 6px;
+  border-radius: 2px;
+  background: currentColor;
+  content: "";
+}
 
 .kaizen-intro-stage {
   position: relative;
@@ -100,7 +123,7 @@
   animation: kaizen-intro-rise 270ms ease-out 1.32s both;
 }
 
-.kaizen-intro-tagline { margin-top: 9px; color: #d7ecdc; animation: kaizen-intro-rise 260ms ease-out 1.49s both; }
+.kaizen-intro-tagline { margin: 9px 0 0; color: #d7ecdc; animation: kaizen-intro-rise 260ms ease-out 1.49s both; }
 
 @keyframes kaizen-intro-fly {
   0% { opacity: 0; transform: translate(var(--from-x), var(--from-y)) rotate(var(--turn)) scale(.6); }

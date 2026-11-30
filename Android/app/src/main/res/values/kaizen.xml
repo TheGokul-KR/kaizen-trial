@@ -2,6 +2,8 @@
 <resources>
     <string name="app_name">KAIZEN</string>
     <string name="launcher_opening">Opening KAIZEN…</string>
+    <string name="launcher_tagline">Small fixes. Better campus.</string>
+    <string name="launcher_intro_skip">Skip intro</string>
     <string name="launcher_retry">Try again</string>
     <string name="launcher_waiting">Still connecting…</string>
     <string name="launcher_connection_error">KAIZEN couldn’t connect. Check your internet connection and try again.</string>

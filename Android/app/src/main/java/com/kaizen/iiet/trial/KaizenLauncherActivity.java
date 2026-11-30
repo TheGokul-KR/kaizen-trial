@@ -38,6 +38,8 @@ public final class KaizenLauncherActivity extends Activity {
     private View panel;
     private View progress;
     private View retry;
+    private View introOverlay;
+    private LauncherIntro intro;
     private TextView status;
     private FrameLayout content;
     private Uri home;
@@ -46,6 +48,7 @@ public final class KaizenLauncherActivity extends Activity {
     private NativeFilePicker filePicker;
     private NativeReportPrinter reportPrinter;
     private boolean failed;
+    private boolean pageReady;
 
     private final Runnable waiting = () -> status.setText(R.string.launcher_waiting);
     private final Runnable timeout = () -> {
@@ -77,6 +80,9 @@ public final class KaizenLauncherActivity extends Activity {
         progress = findViewById(R.id.launcher_progress);
         retry = findViewById(R.id.launcher_retry);
         status = findViewById(R.id.launcher_status);
+        introOverlay = findViewById(R.id.launcher_intro_overlay);
+        intro = findViewById(R.id.launcher_intro);
+        findViewById(R.id.launcher_intro_skip).setOnClickListener(view -> finishIntro());
         retry.setOnClickListener(view -> openPage(requestedPage));
         home = Uri.parse(getString(R.string.kaizen_launch_url));
         filePicker = new NativeFilePicker(this);
@@ -85,7 +91,16 @@ public final class KaizenLauncherActivity extends Activity {
 
         String savedPage = state == null ? null : state.getString(SAVED_PAGE);
         Uri restored = savedPage == null ? null : Uri.parse(savedPage);
-        openPage(isAppPage(restored) ? restored : entryPage(getIntent()));
+        Uri initial = isAppPage(restored) ? restored : entryPage(getIntent());
+        if (state == null && LauncherIntro.motionEnabled()) {
+            introOverlay.setVisibility(View.VISIBLE);
+            panel.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS);
+            intro.start(this::finishIntro);
+        }
+        // Give the launcher a frame to draw before initializing Android System WebView.
+        panel.postOnAnimation(() -> panel.postOnAnimation(() -> {
+            if (!isFinishing() && !isDestroyed() && requestedPage == null) openPage(initial);
+        }));
         if (Build.VERSION.SDK_INT >= 33) {
             getOnBackInvokedDispatcher().registerOnBackInvokedCallback(
                     android.window.OnBackInvokedDispatcher.PRIORITY_DEFAULT, this::goBack);
@@ -152,6 +167,7 @@ public final class KaizenLauncherActivity extends Activity {
     private void openPage(Uri url) {
         requestedPage = url;
         failed = false;
+        pageReady = false;
         showLoading();
         if (page == null) {
             try {
@@ -182,7 +198,7 @@ public final class KaizenLauncherActivity extends Activity {
         WebSettings settings = page.getSettings();
         settings.setJavaScriptEnabled(true);
         settings.setDomStorageEnabled(true);
-        settings.setUserAgentString(settings.getUserAgentString() + " KaizenAndroid/1.2");
+        settings.setUserAgentString(settings.getUserAgentString() + " KaizenAndroid/1.4 KaizenLocalIntro/1");
         settings.setAllowFileAccess(false);
         settings.setAllowContentAccess(false);
         settings.setAllowFileAccessFromFileURLs(false);
@@ -214,8 +230,16 @@ public final class KaizenLauncherActivity extends Activity {
         panel.animate().alpha(0).setDuration(160).withEndAction(() -> panel.setVisibility(View.GONE));
     }
 
+    private void finishIntro() {
+        intro.stop();
+        introOverlay.setVisibility(View.GONE);
+        panel.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_AUTO);
+        if (pageReady && !failed) showPage();
+    }
+
     private void showError(int message) {
         failed = true;
+        finishIntro();
         clearTimers();
         panel.animate().cancel();
         panel.setAlpha(1);
@@ -265,7 +289,10 @@ public final class KaizenLauncherActivity extends Activity {
 
         @Override
         public void onPageCommitVisible(WebView view, String url) {
-            if (isAppPage(Uri.parse(url))) showPage();
+            if (!isAppPage(Uri.parse(url))) return;
+            pageReady = true;
+            clearTimers();
+            if (introOverlay.getVisibility() != View.VISIBLE) showPage();
         }
 
         @Override
@@ -293,7 +320,8 @@ public final class KaizenLauncherActivity extends Activity {
     }
 
     private void goBack() {
-        if (!failed && page != null && page.canGoBack()) page.goBack();
+        if (introOverlay.getVisibility() == View.VISIBLE) finishIntro();
+        else if (!failed && page != null && page.canGoBack()) page.goBack();
         else finish();
     }
 
@@ -330,6 +358,7 @@ public final class KaizenLauncherActivity extends Activity {
     @Override
     protected void onDestroy() {
         clearTimers();
+        intro.stop();
         filePicker.cancel();
         reportPrinter.close();
         destroyWebView();

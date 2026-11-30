@@ -19,6 +19,8 @@ Render Free can take about a minute to wake after 15 minutes without traffic. Ba
 
 The Android app opens its own screen using Android System WebView. It has its own sign-in session, so testers upgrading from the earlier browser-based launcher sign in again. Browser Web Push remains available on the website. The Android build receives live updates while open. Background notifications in the installed app require a separate Android push integration and device test.
 
+The Android launcher plays the intro locally while the trial site connects. Web screens and backend fixes reach installed APKs when they load the updated site. Changes to the launcher, app icon, or Android permissions require installing a newer signed APK over the existing one or receiving the update through Google Play. An idle free Render service can still take time to wake before sign-in and tickets are available.
+
 ## Test through Google Play
 
 Build a signed Android App Bundle (`.aab`) with Android Studio and upload it to a testing track in the college's authorized Play Console account. Play builds and distributes the APK for each device. Copy the SHA-256 certificate fingerprint under **App signing key certificate** in Play Console to `KAIZEN_PLAY_FINGERPRINT` on the trial service. Verify that the public Android association lists both the direct-install and Play certificates, and test a Play-installed copy before promoting a release. Keep raising the Android version code for each Play upload. [Android app signing](https://developer.android.com/studio/publish/app-signing)

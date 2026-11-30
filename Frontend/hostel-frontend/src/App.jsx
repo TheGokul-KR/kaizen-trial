@@ -5,7 +5,6 @@ import "./pwa";
 import "./index.css";
 import "react-toastify/dist/ReactToastify.css";
 
-import StartupSplash from "./components/StartupSplash";
 import BrandLoader from "./components/BrandLoader";
 import DashboardEntry from "./components/DashboardEntry";
 import api from "./services/api";
@@ -96,8 +95,6 @@ function App() {
   const loading = <BrandLoader />;
   return (
     <BrowserRouter>
-      <StartupSplash />
-
       <ToastContainer
         position="top-right"
         autoClose={3000}

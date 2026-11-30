@@ -1,4 +1,5 @@
 const express = require("express");
+const { createHash } = require("node:crypto");
 const cors = require("cors");
 const path = require("path");
 const fs = require("fs");
@@ -214,6 +215,9 @@ app.use("/api/push", pushRoutes);
 
 if (serveTrialWebsite) {
   const webDir = path.resolve(__dirname, "../Frontend/hostel-frontend/dist");
+  const introFile = path.resolve(webDir, "../src/startup/intro.js");
+  const introScript = fs.readFileSync(introFile, "utf8").replace(/\r\n/g, "\n").trim();
+  const introHash = createHash("sha256").update(introScript).digest("base64");
   const fingerprints = [process.env.KAIZEN_ANDROID_FINGERPRINT, process.env.KAIZEN_PLAY_FINGERPRINT]
     .map(value => value?.trim())
     .filter(value => /^(?:[0-9a-f]{64}|(?:[0-9a-f]{2}:){31}[0-9a-f]{2})$/i.test(value || ""))
@@ -229,12 +233,18 @@ if (serveTrialWebsite) {
     }]));
   }
 
-  const staticWebsite = express.static(webDir);
+  const staticWebsite = express.static(webDir, {
+    setHeaders(res, file) {
+      if (file.startsWith(webDir + path.sep + "assets" + path.sep) && /-[\w-]{8,}\.(?:js|css)$/.test(file)) {
+        res.setHeader("Cache-Control", "public, max-age=31536000, immutable");
+      }
+    },
+  });
   app.use((req, res, next) => {
     const reservedPath = /^\/(?:api|uploads|socket\.io|health|live|\.well-known)(?:\/|$)/i;
     if (reservedPath.test(req.path)) return next();
     res.set({
-      "Content-Security-Policy": "script-src 'self'; object-src 'none'; base-uri 'self'; frame-ancestors 'none'; frame-src 'none'; form-action 'self'",
+      "Content-Security-Policy": `script-src 'self' 'sha256-${introHash}'; object-src 'none'; base-uri 'self'; frame-ancestors 'none'; frame-src 'none'; form-action 'self'`,
     });
     return staticWebsite(req, res, (error) => {
       if (error) return next(error);
