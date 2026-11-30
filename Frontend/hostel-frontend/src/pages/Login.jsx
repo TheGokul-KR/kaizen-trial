@@ -38,6 +38,7 @@ function Login() {
 
   const handleLogin = async (e) => {
     e.preventDefault();
+    if (loading) return;
 
     setMessage("");
     setStatus("");
@@ -80,12 +81,19 @@ function Login() {
     } catch (err) {
       setStatus("error");
 
-      const backendMessage =
-        err.response?.data?.message ||
-        err.message ||
-        "Unable to sign in. Please check your credentials.";
-
-      setMessage(backendMessage);
+      if (err.response?.status === 429) {
+        const retryAfter = err.response.headers?.["retry-after"];
+        const seconds = /^\d+$/.test(retryAfter || "")
+          ? Number(retryAfter)
+          : Math.ceil((Date.parse(retryAfter) - Date.now()) / 1000);
+        const minutes = Math.ceil(seconds / 60);
+        const wait = Number.isFinite(minutes) && minutes > 0
+          ? `in ${minutes} ${minutes === 1 ? "minute" : "minutes"}`
+          : "in a moment";
+        setMessage(`Sign-in is temporarily limited. Try again ${wait}.`);
+      } else {
+        setMessage(err.response?.data?.message || err.message || "Unable to sign in. Please check your credentials.");
+      }
     } finally {
       setLoading(false);
     }
