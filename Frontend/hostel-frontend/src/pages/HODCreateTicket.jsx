@@ -185,6 +185,7 @@ const [draftData, setDraftData] = useState(null);
 const [draftLoading, setDraftLoading] = useState(true);
 const [draftSaving, setDraftSaving] = useState(false);
   const [submitting, setSubmitting] = useState(false);
+  const [submissionStatus, setSubmissionStatus] = useState("");
   const [submissionKey, setSubmissionKey] = useState(() => crypto.randomUUID());
   const [loadingTicket, setLoadingTicket] = useState(isEditMode);
   const [error, setError] = useState("");
@@ -591,9 +592,11 @@ useEffect(() => {
     }
 
     setSubmitting(true);
+    setSubmissionStatus(isEditMode ? "Saving changes…" : files.length ? "Starting upload…" : "Sending complaint…");
 
     try {
       let response;
+      let draftWrite;
 
       // =================================================
       // EDIT MODE
@@ -700,23 +703,44 @@ useEffect(() => {
         }
 
         // Persist the same reference if the app closes while a request is in flight.
-        try {
-          await saveHODDraft(draftId, { form, files, submissionKey });
-        } catch (error) {
+        draftWrite = saveHODDraft(draftId, { form, files, submissionKey }).catch(error => {
           console.warn("Unable to save the complaint draft before submitting:", error);
-        }
+        });
 
+        const upload = new AbortController();
+        let timer;
+        const waitForProgress = (milliseconds) => {
+          window.clearTimeout(timer);
+          timer = window.setTimeout(() => upload.abort(), milliseconds);
+        };
         const config = {
           headers: { "X-Kaizen-Submission": submissionKey },
-          timeout: files.length ? 90_000 : 65_000,
+          timeout: files.length ? 120_000 : 35_000,
+          signal: upload.signal,
+          onUploadProgress: files.length ? ({ loaded, total, progress }) => {
+            const complete = total > 0 && loaded >= total;
+            setSubmissionStatus(complete ? "Saving attachments…" : progress == null
+              ? "Uploading attachments…"
+              : `Uploading attachments… ${Math.min(99, Math.floor(progress * 100))}%`);
+            waitForProgress(complete ? 38_000 : 25_000);
+          } : undefined,
         };
         try {
+          if (files.length) waitForProgress(25_000);
           response = await api.post("/complaints", data, config);
         } catch (error) {
-          const interrupted = error.code === "ERR_NETWORK" || [502, 504].includes(error.response?.status);
+          const status = error.response?.status;
+          const interrupted = !error.response || [500, 502, 503, 504].includes(status);
           if (!interrupted) throw error;
-          await new Promise(resolve => window.setTimeout(resolve, 800));
-          response = await api.post("/complaints", data, config);
+          setSubmissionStatus("Checking whether it was saved…");
+          window.clearTimeout(timer);
+          const saved = await api.get(`/complaints/submissions/${submissionKey}`, { timeout: 6000 }).catch(() => null);
+          if (saved?.data?.ticket?._id) response = saved;
+          else if (!files.length && (error.code === "ERR_NETWORK" || [502, 504].includes(status))) {
+            response = await api.post("/complaints", data, config);
+          } else throw error;
+        } finally {
+          window.clearTimeout(timer);
         }
       }
 
@@ -730,11 +754,9 @@ useEffect(() => {
         throw new Error("Ticket was created, but the server did not return its ID.");
       }
       if (!isEditMode) {
-        try {
-          await deleteHODDraft(draftId);
-        } catch (error) {
+        void draftWrite.then(() => deleteHODDraft(draftId)).catch(error => {
           console.warn("Unable to clear submitted HOD draft:", error);
-        }
+        });
       }
       showTicketFeedback(isEditMode ? "edited" : "reported");
       navigate(`/hod/tickets/${ticket._id}`, {
@@ -743,11 +765,14 @@ useEffect(() => {
     } catch (err) {
       console.error("Ticket creation failed:", err);
 
+      const status = err.response?.status;
       setError(
-        err.response?.data?.message ||
+        (status === 429 ? "KAIZEN is temporarily limiting requests. Wait a moment before trying again." : err.response?.data?.message) ||
         (isEditMode
           ? "Couldn’t confirm the update. Check the ticket before trying again."
-          : "Couldn’t confirm that your complaint was saved. Your form is still here. Try submitting again.")
+          : files.length
+            ? "Couldn’t finish sending the attachments. Your form is still here. Try a stronger connection or choose a shorter video."
+            : "Couldn’t confirm that your complaint was saved. Your form is still here. Try submitting again.")
       );
     } finally {
       setSubmitting(false);
@@ -1396,8 +1421,8 @@ useEffect(() => {
               <Send size={16} />
             )}
 
-            <span className="truncate">
-              {submitting ? "Submitting…" : isEditMode ? "Resubmit to Administration" : "Submit to Administration"}
+            <span className="truncate" aria-live="polite">
+              {submitting ? submissionStatus : isEditMode ? "Resubmit to Administration" : "Submit to Administration"}
             </span>
           </button>
         </div>

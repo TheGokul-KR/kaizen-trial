@@ -78,6 +78,8 @@ router.post(
   controller.createComplaint
 );
 
+router.get("/submissions/:key", auth(["HOD"], { requireDepartment: true }), controller.getComplaintSubmission);
+
 // Tickets created by the logged-in HOD
 router.get(
   "/my",

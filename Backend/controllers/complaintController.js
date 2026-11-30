@@ -219,6 +219,12 @@ function findHodSubmission(req) {
   return Complaint.findOne({ createdBy: req.user.id, submissionKey: req.submissionKey });
 }
 
+function readSubmissionKey(value) {
+  if (/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(value || "")) {
+    return value.toLowerCase();
+  }
+}
+
 function sendExistingSubmission(req, res, ticket) {
   if (ticket.isDeleted || !canReadTicket(ticket, req.user)) {
     return res.status(409).json({ message: "This complaint was already submitted and has since been archived." });
@@ -229,14 +235,22 @@ function sendExistingSubmission(req, res, ticket) {
 exports.resumeComplaintSubmission = async (req, res, next) => {
   const key = req.get("X-Kaizen-Submission");
   if (!key) return next();
-  if (!/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(key)) {
+  req.submissionKey = readSubmissionKey(key);
+  if (!req.submissionKey) {
     return res.status(400).json({ message: "This complaint draft has an invalid submission reference." });
   }
-  req.submissionKey = key.toLowerCase();
   await Complaint.init();
   const existing = await findHodSubmission(req);
   if (existing) return sendExistingSubmission(req, res, existing);
   next();
+};
+
+exports.getComplaintSubmission = async (req, res) => {
+  req.submissionKey = readSubmissionKey(req.params.key);
+  if (!req.submissionKey) return res.sendStatus(400);
+  const existing = await findHodSubmission(req);
+  if (!existing) return res.sendStatus(404);
+  return sendExistingSubmission(req, res, existing);
 };
 
 exports.createComplaint = async (req, res) => {
