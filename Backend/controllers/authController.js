@@ -106,10 +106,9 @@ exports.logout = async (req, res) => {
   await revokeSession(req.session);
   clearSessionCookie(res);
   req.app.get("io")?.in("session:" + req.session.key).disconnectSockets(true);
-  const endpoint = req.body?.endpoint;
-  if (typeof endpoint === "string") {
-    await PushSubscription.deleteOne({ userId: req.user.id, endpoint, sessionKey: req.session.key });
-  }
+  // Session revocation already prevents delivery if device cleanup is unavailable.
+  void PushSubscription.deleteMany({ userId: req.user.id, sessionKey: req.session.key })
+    .catch(error => console.error("Push session cleanup failed:", error.name));
   return res.sendStatus(204);
 };
 

@@ -3,6 +3,11 @@ const express = require("express");
 const router  = express.Router();
 const auth    = require("../middleware/auth");
 const controller = require("../controllers/pushController");
+const androidUser = auth(["HOD", "Admin", "ManagementAdmin", "Technician"]);
+
+router.get("/android", androidUser, controller.getAndroidPushStatus);
+router.put("/android", androidUser, controller.subscribeAndroid);
+router.delete("/android", androidUser, controller.unsubscribeAndroid);
 
 const safe = (fn, name) => {
   if (typeof fn !== "function") {

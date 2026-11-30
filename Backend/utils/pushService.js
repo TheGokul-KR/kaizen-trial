@@ -6,6 +6,27 @@ const RevokedSession = require("../models/RevokedSession");
 const { hasAdminPermission } = require("./adminAccess");
 const { normalizePushEndpoint } = require("./pushEndpoint");
 const { sessionAudience } = require("./session");
+const { androidPushAvailable, sendAndroidPush } = require("./androidPush");
+
+const reportDelivery = sub => PushSubscription.updateOne(
+  { _id: sub._id, sessionKey: sub.sessionKey }, { lastUsed: new Date() }
+);
+
+async function sendToAndroid(sub, payload) {
+  try {
+    const result = await sendAndroidPush(sub, payload);
+    if (result === "unregistered") {
+      await PushSubscription.deleteOne({ _id: sub._id, sessionKey: sub.sessionKey, androidToken: sub.androidToken });
+      return false;
+    }
+    if (result !== "sent") return false;
+    await reportDelivery(sub);
+    return true;
+  } catch (error) {
+    console.error("Android push delivery failed:", error.status || error.name);
+    return false;
+  }
+}
 
 async function sendToSubscription(sub, payload) {
   const endpoint = normalizePushEndpoint(sub.endpoint);
@@ -20,7 +41,7 @@ async function sendToSubscription(sub, payload) {
         privateKey: process.env.VAPID_PRIVATE_KEY,
       },
     });
-    await PushSubscription.updateOne({ _id: sub._id, sessionKey: sub.sessionKey }, { lastUsed: new Date() });
+    await reportDelivery(sub);
     return true;
   } catch (error) {
     if ([404, 410].includes(error.statusCode)) {
@@ -40,15 +61,17 @@ async function sendPushToUsers(userIds, payload) {
     }).select("role permissions +isInitialAdmin +sessionVersion").lean();
     const eligible = new Map(users.filter(user => user.role !== "Admin" || hasAdminPermission(user, "tickets.view"))
       .map(user => [String(user._id), user]));
+    const androidAvailable = androidPushAvailable();
     const subscriptions = await PushSubscription.find({
       userId: { $in: [...eligible.keys()] }, sessionAudience, sessionExpiresAt: { $gt: new Date() },
+      ...(androidAvailable ? {} : { androidToken: { $exists: false } }),
     }).lean();
     const revoked = new Set((await RevokedSession.find({ _id: { $in: subscriptions.map(sub => sub.sessionKey) } }).lean()).map(session => session._id));
     const current = subscriptions.filter(sub => {
       const user = eligible.get(String(sub.userId));
       return sub.sessionKey && !revoked.has(sub.sessionKey) && sub.role === user.role && sub.sessionVersion === (user.sessionVersion || 0);
     });
-    const results = await Promise.all(current.map(sub => sendToSubscription(sub, payload)));
+    const results = await Promise.all(current.map(sub => sub.androidToken ? sendToAndroid(sub, payload) : sendToSubscription(sub, payload)));
     const succeeded = results.filter(Boolean).length;
     return { attempted: current.length, succeeded, failed: current.length - succeeded };
   } catch (error) {

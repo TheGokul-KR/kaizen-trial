@@ -1,7 +1,8 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Bell, BellOff, Globe2, LoaderCircle, Smartphone } from "lucide-react";
 import { supportsBrowserPush, usePushNotification } from "../../hooks/usePushNotification";
 import { isAndroidApp } from "../../utils/androidApp";
+import { disableAndroidPush, enableAndroidPush, getAndroidPushStatus } from "../../services/androidPush";
 import { SectionHeader, SettingNote } from "./settingsKit";
 
 function BrowserAlerts() {
@@ -62,31 +63,80 @@ function BrowserAlerts() {
   );
 }
 
+function AndroidAlerts() {
+  const [status, setStatus] = useState("checking");
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+
+  useEffect(() => {
+    let active = true;
+    const refresh = () => {
+      getAndroidPushStatus().then(value => {
+        if (active) setStatus(value);
+      }).catch(() => {
+        if (active) setStatus("error");
+      });
+    };
+    refresh();
+    window.addEventListener("focus", refresh);
+    return () => { active = false; window.removeEventListener("focus", refresh); };
+  }, []);
+
+  const labels = { checking: "Checking…", off: "Off", on: "On", blocked: "Permission needed", unavailable: "Unavailable", error: "Couldn’t check" };
+
+  async function toggle() {
+    if (busy) return;
+    setBusy(true);
+    setError("");
+    try {
+      const next = status === "on" ? await disableAndroidPush() : await enableAndroidPush();
+      if (next === "error" || next === "ready") throw new Error("Android alert setup incomplete");
+      setStatus(next);
+      if (next === "blocked") setError("Allow notifications for KAIZEN in Android settings, then try again.");
+    } catch {
+      setError("Couldn’t change Android alerts. Check your connection and try again.");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <>
+      <div className="ks-rows">
+        <div className="ks-row">
+          <div className="ks-row-body">
+            <h3><Smartphone size={18} aria-hidden="true" /> Live ticket updates</h3>
+            <p>Ticket activity updates while KAIZEN is open.</p>
+          </div>
+          <span className="ks-status-pill" data-enabled="true">Available</span>
+        </div>
+        <div className="ks-row">
+          <div className="ks-row-body">
+            <h3><Bell size={18} aria-hidden="true" /> Background alerts</h3>
+            <p>Get ticket alerts while the app is closed.</p>
+          </div>
+          <span className="ks-status-pill" data-enabled={status === "on"}>{labels[status]}</span>
+        </div>
+        {["off", "on", "blocked"].includes(status) && (
+          <div className="ks-row ks-actions">
+            <button type="button" className={"ks-button" + (status === "on" ? "" : " ks-primary")} onClick={toggle} disabled={busy}>
+              {busy && <LoaderCircle size={16} className="animate-spin" aria-hidden="true" />}
+              {status === "on" ? "Turn off alerts" : "Turn on alerts"}
+            </button>
+          </div>
+        )}
+      </div>
+      {error && <p className="ks-error" role="alert">{error}</p>}
+      {status === "unavailable" && <SettingNote>Android alerts require a supported KAIZEN app version and server setup.</SettingNote>}
+    </>
+  );
+}
+
 export default function NotificationSettings() {
   return (
     <>
       <SectionHeader icon={Bell} title="Notifications" description="See which ticket alerts are available on this device." />
-      {!isAndroidApp ? <BrowserAlerts /> : (
-        <>
-          <div className="ks-rows">
-            <div className="ks-row">
-              <div className="ks-row-body">
-                <h3><Smartphone size={18} aria-hidden="true" /> Live ticket updates</h3>
-                <p>Ticket activity updates while KAIZEN is open.</p>
-              </div>
-              <span className="ks-status-pill" data-enabled="true">Available</span>
-            </div>
-            <div className="ks-row">
-              <div className="ks-row-body">
-                <h3><BellOff size={18} aria-hidden="true" /> Background alerts</h3>
-                <p>Alerts when the app is closed.</p>
-              </div>
-              <span className="ks-status-pill">Unavailable</span>
-            </div>
-          </div>
-          <SettingNote>Use the KAIZEN website in a supported browser for alerts when KAIZEN is closed.</SettingNote>
-        </>
-      )}
+      {isAndroidApp ? <AndroidAlerts /> : <BrowserAlerts />}
     </>
   );
 }

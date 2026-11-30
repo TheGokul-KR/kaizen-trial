@@ -1,6 +1,9 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name">KAIZEN</string>
+    <string name="kaizen_alert_channel">Ticket alerts</string>
+    <string name="kaizen_alert_title">KAIZEN ticket update</string>
+    <string name="kaizen_alert_body">Open KAIZEN to see the details.</string>
     <string name="launcher_opening">Opening KAIZEN…</string>
     <string name="launcher_tagline">Small fixes. Better campus.</string>
     <string name="launcher_intro_skip">Skip intro</string>

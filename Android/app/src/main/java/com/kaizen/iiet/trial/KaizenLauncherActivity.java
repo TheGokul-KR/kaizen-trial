@@ -47,6 +47,7 @@ public final class KaizenLauncherActivity extends Activity {
     private WebView page;
     private NativeFilePicker filePicker;
     private NativeReportPrinter reportPrinter;
+    private NativePushAlerts pushAlerts;
     private boolean failed;
     private boolean pageReady;
 
@@ -88,6 +89,7 @@ public final class KaizenLauncherActivity extends Activity {
         filePicker = new NativeFilePicker(this);
         filePicker.removeOldCaptures();
         reportPrinter = new NativeReportPrinter(this, home.toString());
+        pushAlerts = new NativePushAlerts(this, home);
 
         String savedPage = state == null ? null : state.getString(SAVED_PAGE);
         Uri restored = savedPage == null ? null : Uri.parse(savedPage);
@@ -209,6 +211,7 @@ public final class KaizenLauncherActivity extends Activity {
         settings.setSaveFormData(false);
         CookieManager.getInstance().setAcceptThirdPartyCookies(page, false);
         reportPrinter.attach(page);
+        pushAlerts.attach(page);
         content.addView(page, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
     }
 
@@ -334,6 +337,12 @@ public final class KaizenLauncherActivity extends Activity {
     protected void onActivityResult(int request, int result, Intent data) {
         super.onActivityResult(request, result, data);
         filePicker.onResult(request, result, data);
+    }
+
+    @Override
+    public void onRequestPermissionsResult(int requestCode, String[] permissions, int[] results) {
+        super.onRequestPermissionsResult(requestCode, permissions, results);
+        pushAlerts.onPermissionResult(requestCode);
     }
 
     @Override

@@ -6,6 +6,7 @@ import { Lock, User, ArrowRight, Eye, EyeOff } from "lucide-react";
 import BrandLoader from "../components/BrandLoader";
 import api from "../services/api";
 import { storeSessionProfile } from "../utils/clearSession";
+import { syncAndroidPush } from "../services/androidPush";
 
 import AuthShell, {
   BackLink,
@@ -59,6 +60,7 @@ function Login() {
       const role = String(user.role || "").trim().toLowerCase();
 
       storeSessionProfile(user);
+      void syncAndroidPush(String(user.id)).catch(() => {});
 
       if (rememberMe) {
         localStorage.setItem("iiet_remember_me", "true");

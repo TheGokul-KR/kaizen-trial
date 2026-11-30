@@ -10,7 +10,7 @@ The college can host the website and API together as one Node.js 24 service behi
 | Tickets and accounts | A college-owned MongoDB deployment with scheduled backups and a tested restore. Use a database user scoped to the KAIZEN database. |
 | Ticket and repair photos | A college-owned ImageKit account with private uploads, sufficient storage and a backup or export arrangement for original files. KAIZEN generates short-lived links for authorized ticket viewers. |
 | Invitations and password reset | A college-owned Brevo account and an authenticated sending domain. Check invite and reset delivery to a college test inbox before launch. |
-| Browser alerts | A production Web Push key pair. The Android WebView build supports live updates while open. Android background alerts need a separate native push integration. |
+| Alerts | A production Web Push key pair for browsers. Android background alerts use Firebase Cloud Messaging and require a configured Android release. |
 
 ## Create the service
 
@@ -47,3 +47,10 @@ The college can host the website and API together as one Node.js 24 service behi
 3. Rehearse with the college test inboxes and verify the full report, verify, assign, repair and close workflow.
 4. Schedule the cutover with college IT. Stop the old service from writing to the live database before enabling production writes and reminders on the new service. Keep the previous deployment and backups available for recovery.
 5. Build and sign the college Android release for the approved HTTPS domain. The installed trial APK targets the trial domain.
+
+## Enable Android background alerts
+
+1. In a college-controlled Firebase project, register the Android app with the package name `com.kaizen.iiet`. Download its `google-services.json` to `Android/app/google-services.json`. Use `com.kaizen.iiet.trial` with separate Firebase and backend settings for trial delivery.
+2. In Google Cloud, enable the Firebase Cloud Messaging API and give a dedicated sending service account the `cloudmessaging.messages.create` permission for the project. Store its credentials as a backend secret file, set `GOOGLE_APPLICATION_CREDENTIALS` to that file’s path, and set `KAIZEN_FCM_PROJECT_ID` to the Firebase project ID. Keep the service account key out of the Android build and source repository.
+3. Build and sign the Android release with the same package and signing key as the previous version. From `Android`, run `gradlew.bat -PkaizenProductionOrigin=https://iiet-maintenancesystem.pages.dev assembleRelease bundleRelease` on Windows. Install the signed update and turn on alerts in **Settings → Notifications**.
+4. With the receiving device signed in, close or minimize KAIZEN and trigger a ticket event for that account. Confirm the alert opens the ticket and that signing out stops further delivery. Android force stop prevents Firebase delivery until the app is opened again. [Firebase Android setup](https://firebase.google.com/docs/android/setup)

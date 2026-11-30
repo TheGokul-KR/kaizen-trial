@@ -23,6 +23,7 @@ enum: ["HOD", "Admin", "ManagementAdmin", "Technician"],
     sessionAudience: String,
     sessionVersion: Number,
     sessionExpiresAt: Date,
+    androidToken: String,
     endpoint: {
       type: String,
       required: true,
@@ -33,11 +34,11 @@ enum: ["HOD", "Admin", "ManagementAdmin", "Technician"],
     keys: {
       p256dh: {
         type: String,
-        required: true,
+        required: function () { return !this.androidToken; },
       },
       auth: {
         type: String,
-        required: true,
+        required: function () { return !this.androidToken; },
       },
     },
 

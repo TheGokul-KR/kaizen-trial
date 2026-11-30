@@ -2,7 +2,45 @@
 const PushSubscription = require("../models/PushSubscription");
 const { normalizePushEndpoint } = require("../utils/pushEndpoint");
 const { sessionAudience } = require("../utils/session");
+const { androidPushAvailable } = require("../utils/androidPush");
 const validKey = (value, bytes) => typeof value === "string" && /^[A-Za-z0-9_-]+={0,2}$/.test(value) && Buffer.from(value, "base64url").length === bytes;
+const validBinding = value => typeof value === "string" && /^[a-f0-9]{8}-[a-f0-9]{4}-4[a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$/.test(value);
+const validAndroidToken = value => typeof value === "string" && /^[a-zA-Z0-9_:-]{24,4096}$/.test(value);
+
+exports.getAndroidPushStatus = (_req, res) => res.json({ available: androidPushAvailable() });
+
+exports.subscribeAndroid = async (req, res) => {
+  if (!androidPushAvailable()) return res.status(503).json({ message: "Android alerts are not available yet." });
+  const { binding, token } = req.body || {};
+  if (!validBinding(binding) || !validAndroidToken(token)) return res.status(400).json({ message: "Invalid Android alert registration." });
+
+  const endpoint = "android:" + binding;
+  try {
+    await PushSubscription.updateOne({ endpoint, userId: req.user.id }, { $set: {
+      endpoint,
+      userId: req.user.id,
+      role: req.user.role,
+      androidToken: token,
+      sessionKey: req.session.key,
+      sessionAudience,
+      sessionVersion: req.session.version,
+      sessionExpiresAt: req.session.expiresAt,
+      lastUsed: new Date(),
+    } }, { upsert: true });
+    return res.sendStatus(204);
+  } catch (error) {
+    if (error.code === 11000) return res.status(409).json({ message: "Turn off Android alerts on this device, then turn them on again." });
+    console.error("Android push registration failed:", error.name);
+    return res.status(500).json({ message: "Could not save Android alerts." });
+  }
+};
+
+exports.unsubscribeAndroid = async (req, res) => {
+  const { binding } = req.body || {};
+  if (!validBinding(binding)) return res.status(400).json({ message: "Invalid Android alert registration." });
+  await PushSubscription.deleteOne({ endpoint: "android:" + binding, userId: req.user.id });
+  return res.sendStatus(204);
+};
 
 // ── SUBSCRIBE ────────────────────────────────────────────
 // POST /api/push/subscribe

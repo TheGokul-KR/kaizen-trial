@@ -9,6 +9,7 @@ import BrandLoader from "./components/BrandLoader";
 import DashboardEntry from "./components/DashboardEntry";
 import api from "./services/api";
 import { clearSession, storeSessionProfile } from "./utils/clearSession";
+import { syncAndroidPush } from "./services/androidPush";
 import { ToastContainer } from "react-toastify";
 
 // Lazy-load pages so they are downloaded when needed
@@ -81,7 +82,10 @@ function App() {
     localStorage.removeItem("token");
     api.get("/auth/session", { signal: request.signal, timeout: 8000 })
       .then(({ data }) => {
-        if (!request.signal.aborted) storeSessionProfile(data.user);
+        if (!request.signal.aborted) {
+          storeSessionProfile(data.user);
+          void syncAndroidPush(String(data.user.id)).catch(() => {});
+        }
       })
       .catch(() => {
         if (!request.signal.aborted) clearSession();

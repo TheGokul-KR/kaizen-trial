@@ -1,6 +1,7 @@
 import api from "./api";
 import { clearSession } from "../utils/clearSession";
 import { toast } from "react-toastify";
+import { disableAndroidPush } from "./androidPush";
 
 export async function signOut() {
   let subscription;
@@ -20,6 +21,7 @@ export async function signOut() {
     }
   }
   clearSession();
+  if (window.KaizenPush) void disableAndroidPush({ signedOut: true });
   if (subscription) void subscription.unsubscribe().catch(() => {});
   return true;
 }
