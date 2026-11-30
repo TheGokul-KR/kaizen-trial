@@ -18,8 +18,15 @@ function urlBase64ToUint8Array(base64String) {
   return outputArray;
 }
 
-export function usePushNotification() {
+export function supportsBrowserPush() {
+  return "serviceWorker" in navigator &&
+    "PushManager" in window &&
+    typeof Notification !== "undefined";
+}
+
+export function usePushNotification({ manage = false } = {}) {
   const [loading, setLoading] = useState(false);
+  const [checking, setChecking] = useState(manage);
   const [testing, setTesting] = useState(false);
   const [error, setError] = useState("");
   const [enabled, setEnabled] = useState(false);
@@ -27,9 +34,7 @@ export function usePushNotification() {
   const checkSubscription = useCallback(async () => {
     try {
       if (
-        !("serviceWorker" in navigator) ||
-        !("PushManager" in window) ||
-        typeof Notification === "undefined" ||
+        !supportsBrowserPush() ||
         Notification.permission !== "granted" ||
         !sessionStorage.getItem("userId")
       ) {
@@ -37,9 +42,11 @@ export function usePushNotification() {
         return false;
       }
 
-      const registration = await navigator.serviceWorker.ready;
+      const registration = manage
+        ? await navigator.serviceWorker.getRegistration()
+        : await navigator.serviceWorker.ready;
       const subscription =
-        await registration.pushManager.getSubscription();
+        await registration?.pushManager.getSubscription();
 
       if (subscription) await api.post("/push/subscribe", subscription.toJSON());
       setEnabled(Boolean(subscription));
@@ -47,9 +54,12 @@ export function usePushNotification() {
     } catch (err) {
       console.error("[push] subscription check failed:", err);
       setEnabled(false);
+      if (manage) setError("Couldn’t check browser alerts. Reload this page to try again.");
       return false;
+    } finally {
+      if (manage) setChecking(false);
     }
-  }, []);
+  }, [manage]);
 
   useEffect(() => {
     checkSubscription();
@@ -60,11 +70,7 @@ export function usePushNotification() {
     setError("");
 
     try {
-      if (
-        !("serviceWorker" in navigator) ||
-        !("PushManager" in window) ||
-        typeof Notification === "undefined"
-      ) {
+      if (!supportsBrowserPush()) {
         throw new Error(
           "Push notifications are not supported by this browser."
         );
@@ -86,7 +92,10 @@ export function usePushNotification() {
         );
       }
 
-      const registration = await navigator.serviceWorker.ready;
+      const registration = manage
+        ? await navigator.serviceWorker.getRegistration()
+        : await navigator.serviceWorker.ready;
+      if (!registration?.active) throw new Error("Reload KAIZEN and try enabling alerts again.");
       let subscription =
         await registration.pushManager.getSubscription();
 
@@ -119,6 +128,39 @@ export function usePushNotification() {
           "Could not enable push notifications."
       );
 
+      return false;
+    } finally {
+      setLoading(false);
+    }
+  }, [manage]);
+
+  const disablePush = useCallback(async () => {
+    setLoading(true);
+    setError("");
+    try {
+      const registration = await navigator.serviceWorker.getRegistration();
+      const subscription = await registration?.pushManager.getSubscription();
+      if (subscription) {
+        await subscription.unsubscribe();
+        if (await registration.pushManager.getSubscription()) {
+          throw new Error("The browser still has an active subscription.");
+        }
+      }
+      setEnabled(false);
+      if (!subscription) return true;
+
+      try {
+        await api.delete("/push/unsubscribe", {
+          data: { endpoint: subscription.endpoint },
+          timeout: 5000,
+        });
+      } catch {
+        // This endpoint can no longer deliver. The server removes expired endpoints after a rejected delivery.
+        setError("Alerts are off in this browser. Server cleanup is pending.");
+      }
+      return true;
+    } catch {
+      setError("Couldn’t turn off browser alerts. Try again.");
       return false;
     } finally {
       setLoading(false);
@@ -165,8 +207,10 @@ export function usePushNotification() {
 
   return {
     enablePush,
+    disablePush,
     checkSubscription,
     testPush,
+    checking,
     loading,
     testing,
     error,

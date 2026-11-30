@@ -1,142 +1,43 @@
-import { useState } from "react";
-import {
-  BadgeCheck,
-  Briefcase,
-  Building2,
-  Check,
-  Copy,
-  Info,
-  Mail,
-  Phone,
-  ShieldCheck,
-  UserRound,
-  Wrench,
-} from "lucide-react";
-import { SectionHeader, getInitials } from "./settingsKit";
+import { BadgeCheck, Briefcase, Building2, Mail, Phone, UserRound, Wrench } from "lucide-react";
+import { CopyAction, SectionHeader, SettingNote, getInitials } from "./settingsKit";
 
-function CopyButton({ value, label }) {
-  const [copied, setCopied] = useState(false);
-
-  const copy = async () => {
-    try {
-      await navigator.clipboard.writeText(String(value));
-      setCopied(true);
-      setTimeout(() => setCopied(false), 1600);
-    } catch {
-      /* clipboard unavailable */
-    }
-  };
-
-  return (
-    <button
-      type="button"
-      onClick={copy}
-      aria-label={`Copy ${label}`}
-      className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-slate-400 transition hover:bg-slate-100 hover:text-slate-700 focus-visible:outline focus-visible:outline-2 focus-visible:outline-slate-400"
-    >
-      {copied ? (
-        <Check size={15} className="text-emerald-600" />
-      ) : (
-        <Copy size={15} />
-      )}
-    </button>
-  );
-}
-
-function DetailTile({ icon: Icon, label, value, copy, theme }) {
-  const empty = value === undefined || value === null || value === "";
-
-  return (
-    <div className="flex items-center gap-3 rounded-xl border border-slate-200 bg-white p-3.5">
-      <span
-        className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-lg ${theme.iconBox}`}
-      >
-        <Icon size={17} />
-      </span>
-      <div className="min-w-0 flex-1">
-        <p className="text-xs text-slate-500">{label}</p>
-        <p
-          className={`break-words text-sm font-semibold ${
-            empty ? "font-normal italic text-slate-400" : "text-slate-900"
-          }`}
-        >
-          {empty ? "Not provided" : String(value)}
-        </p>
-      </div>
-      {copy && !empty && <CopyButton value={value} label={label} />}
-    </div>
-  );
-}
-
-export default function AccountSettings({ user, details, currentRole, theme }) {
-  const designation = user?.designation || user?.customDesignation;
-
-  const tiles = [
-    { icon: Mail, label: "Email", value: user?.email, copy: true },
-    { icon: Building2, label: "Department", value: user?.department },
-    { icon: Phone, label: "Phone", value: user?.phone },
+export default function AccountSettings({ user, details, role }) {
+  const fields = [
+    { icon: Mail, label: "Email", value: user.email, copy: "Copy email" },
+    { icon: Building2, label: "Department", value: user.department },
+    { icon: Phone, label: "Phone", value: user.phone },
   ];
 
-  if (currentRole === "admin") {
-    tiles.push({
-      icon: BadgeCheck,
-      label: "Administrator level",
-      value: user?.adminLevel,
-    });
-    if (designation)
-      tiles.push({ icon: Briefcase, label: "Designation", value: designation });
+  if (role === "admin") {
+    fields.push({ icon: BadgeCheck, label: "Administrator level", value: user.adminLevel });
+    if (user.designation) fields.push({ icon: Briefcase, label: "Designation", value: user.designation });
   }
-
-  if (currentRole === "technician") {
-    tiles.push({
-      icon: Wrench,
-      label: "Technician ID",
-      value: user?.techId,
-      copy: true,
-    });
+  if (role === "technician") {
+    fields.push({ icon: Wrench, label: "Technician ID", value: user.techId, copy: "Copy ID" });
   }
 
   return (
-    <div>
-      <SectionHeader
-        icon={UserRound}
-        title="Account"
-        description="The profile linked to your signed-in session."
-        theme={theme}
-      />
-
-      <div
-        className={`mb-4 flex items-center gap-4 rounded-2xl border border-slate-200 bg-gradient-to-br p-4 sm:p-5 ${theme.heroBg}`}
-      >
-        <div
-          className={`flex h-16 w-16 shrink-0 items-center justify-center rounded-2xl text-xl font-extrabold text-white shadow-sm ${theme.avatar}`}
-        >
-          {getInitials(user?.name)}
-        </div>
+    <>
+      <SectionHeader icon={UserRound} title="Account" description="Profile details and access linked to your sign-in." />
+      <div className="ks-detail-profile">
+        <span className="ks-avatar" aria-hidden="true">{getInitials(user.name)}</span>
         <div className="min-w-0">
-          <h3 className="break-words text-lg font-extrabold text-slate-900">
-            {user?.name || "User"}
-          </h3>
-          <span
-            className={`mt-1.5 inline-flex items-center gap-1.5 rounded-full border bg-white/80 px-2.5 py-1 text-xs font-semibold ${theme.pill}`}
-          >
-            <ShieldCheck size={13} />
-            {details?.title || "Account"}
-          </span>
+          <h3>{user.name}</h3>
+          <p>{details.title}</p>
         </div>
       </div>
-
-      <div className="grid gap-3 sm:grid-cols-2">
-        {tiles.map((tile) => (
-          <DetailTile key={tile.label} theme={theme} {...tile} />
+      <ul className="ks-rows">
+        {fields.map(({ icon: Icon, label, value, copy }) => (
+          <li className="ks-row ks-detail-row" key={label}>
+            <dl className="ks-row-body">
+              <dt><Icon size={17} aria-hidden="true" /> {label}</dt>
+              <dd>{value || <span className="ks-muted">Not provided</span>}</dd>
+            </dl>
+            {copy && value && <CopyAction value={value} label={copy} />}
+          </li>
         ))}
-      </div>
-
-      <p className="mt-4 flex items-start gap-2 text-xs leading-5 text-slate-500">
-        <Info size={14} className="mt-0.5 shrink-0" />
-        Details come from your current session. To correct anything missing or
-        wrong, contact your IIET administrator.
-      </p>
-    </div>
+      </ul>
+      <SettingNote>Contact your IIET administrator to correct your profile details.</SettingNote>
+    </>
   );
 }

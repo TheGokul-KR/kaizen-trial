@@ -1,246 +1,140 @@
-import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
-import {
-  Check,
-  CheckCircle2,
-  Eye,
-  EyeOff,
-  LoaderCircle,
-  LockKeyhole,
-  ShieldCheck,
-  X,
-} from "lucide-react";
-import { SectionHeader } from "./settingsKit";
+import { useState } from "react";
+import { useNavigate } from "react-router-dom";
+import { CheckCircle2, Circle, Eye, EyeOff, LoaderCircle, ShieldCheck } from "lucide-react";
+import api from "../../services/api";
+import { clearSession } from "../../utils/clearSession";
+import { SectionHeader, SettingNote } from "./settingsKit";
 
-const STRENGTH = [
-  { label: "Enter a new password", bar: "bg-slate-200", text: "text-slate-400" },
-  { label: "Weak", bar: "bg-rose-500", text: "text-rose-600" },
-  { label: "Fair", bar: "bg-amber-500", text: "text-amber-600" },
-  { label: "Good", bar: "bg-lime-500", text: "text-lime-700" },
-  { label: "Strong", bar: "bg-emerald-500", text: "text-emerald-600" },
+const emptyForm = { currentPassword: "", newPassword: "", confirmPassword: "" };
+const fields = [
+  ["currentPassword", "Current password", "current-password"],
+  ["newPassword", "New password", "new-password"],
+  ["confirmPassword", "Confirm new password", "new-password"],
 ];
+const encoder = new TextEncoder();
+const fitsPasswordLimit = (value) => encoder.encode(value).length <= 72;
 
-function getStrength(password) {
-  if (!password) return 0;
+function estimateStrength(password) {
+  if (password.length < 12) return 1;
   const score = [
-    password.length >= 12,
     password.length >= 16,
     /[a-z]/.test(password) && /[A-Z]/.test(password),
     /\d/.test(password) || /[^A-Za-z0-9]/.test(password),
   ].filter(Boolean).length;
-  return password.length < 12 ? Math.min(score, 1) : Math.max(score, 2);
+  return Math.max(score + 1, 2);
 }
 
-function PasswordField({
-  name,
-  label,
-  placeholder,
-  autoComplete,
-  value,
-  onChange,
-  visible,
-  onToggle,
-  disabled,
-  focus,
-}) {
+function PasswordField({ name, label, autoComplete, value, onChange, disabled }) {
+  const [visible, setVisible] = useState(false);
+
   return (
     <div>
-      <label
-        htmlFor={name}
-        className="mb-1.5 block text-sm font-semibold text-slate-700"
-      >
-        {label}
-      </label>
-      <div className="relative">
+      <label className="ks-field-label" htmlFor={name}>{label}</label>
+      <div className="ks-field">
         <input
           id={name}
           name={name}
           type={visible ? "text" : "password"}
           value={value}
-          onChange={onChange}
-          placeholder={placeholder}
           autoComplete={autoComplete}
+          onChange={onChange}
           disabled={disabled}
-          className={`w-full rounded-xl border border-slate-200 bg-white px-4 py-3 pr-12 text-sm text-slate-900 outline-none transition placeholder:text-slate-400 focus:ring-4 disabled:bg-slate-50 ${focus}`}
+          required
+          aria-describedby={name === "newPassword" ? "ks-password-rules" : undefined}
         />
         <button
           type="button"
-          onClick={onToggle}
+          aria-label={(visible ? "Hide " : "Show ") + label.toLowerCase()}
+          aria-pressed={visible}
+          onClick={() => setVisible(!visible)}
           disabled={disabled}
-          aria-label={visible ? "Hide password" : "Show password"}
-          className="absolute inset-y-0 right-0 flex items-center px-4 text-slate-400 transition hover:text-slate-700 disabled:opacity-50"
         >
-          {visible ? <EyeOff size={18} /> : <Eye size={18} />}
+          {visible ? <EyeOff size={19} aria-hidden="true" /> : <Eye size={19} aria-hidden="true" />}
         </button>
       </div>
     </div>
   );
 }
 
-function Requirement({ met, children }) {
+export default function SecuritySettings() {
+  const navigate = useNavigate();
+  const [form, setForm] = useState(emptyForm);
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState("");
+  const { currentPassword, newPassword, confirmPassword } = form;
+  const longEnough = newPassword.length >= 12;
+  const withinLimit = fitsPasswordLimit(newPassword);
+  const strength = estimateStrength(newPassword);
+  const differs = Boolean(newPassword && currentPassword && newPassword !== currentPassword);
+  const matches = Boolean(confirmPassword && newPassword === confirmPassword);
+  const requirements = [
+    [longEnough, "At least 12 characters"],
+    [differs, "Different from your current password"],
+    [matches, "Both new password entries match"],
+  ];
+
+  function changeField(event) {
+    const { name, value } = event.target;
+    setForm((previous) => ({ ...previous, [name]: value }));
+    setError("");
+  }
+
+  async function changePassword(event) {
+    event.preventDefault();
+    if (saving) return;
+    if (!longEnough) return setError("Use at least 12 characters for the new password.");
+    if (!withinLimit) return setError("The new password is too long. Use fewer characters.");
+    if (!differs) return setError("Choose a password different from your current password.");
+    if (!matches) return setError("The two new password entries must match.");
+
+    setSaving(true);
+    setError("");
+    try {
+      await api.post("/auth/change-password", form);
+      setForm(emptyForm);
+      clearSession();
+      navigate("/login", { replace: true });
+    } catch (cause) {
+      setError(cause.response?.data?.message || "Couldn’t change your password. Try again.");
+    } finally {
+      setSaving(false);
+    }
+  }
+
   return (
-    <li className="flex items-center gap-2.5 text-sm">
-      <motion.span
-        animate={{ scale: met ? [1, 1.25, 1] : 1 }}
-        transition={{ duration: 0.3 }}
-        className={`flex h-5 w-5 shrink-0 items-center justify-center rounded-full transition-colors ${
-          met ? "bg-emerald-500 text-white" : "bg-slate-200 text-transparent"
-        }`}
-      >
-        <Check size={12} strokeWidth={3} />
-      </motion.span>
-      <span className={met ? "text-slate-800" : "text-slate-500"}>
-        {children}
-      </span>
-    </li>
-  );
-}
-
-export default function SecuritySettings({
-  form,
-  changeField,
-  visible,
-  setVisible,
-  saving,
-  feedback,
-  onSubmit,
-  theme,
-}) {
-  const reduce = useReducedMotion();
-  const toggle = (field) =>
-    setVisible((previous) => ({ ...previous, [field]: !previous[field] }));
-
-  const strength = getStrength(form.newPassword);
-  const meta = STRENGTH[strength];
-
-  const longEnough = form.newPassword.length >= 12;
-  const differs =
-    !!form.newPassword && form.newPassword !== form.currentPassword;
-  const matches =
-    !!form.confirmPassword && form.newPassword === form.confirmPassword;
-
-  return (
-    <div>
-      <SectionHeader
-        icon={LockKeyhole}
-        title="Security"
-        description="Confirm your current password to set a new one."
-        theme={theme}
-      />
-
-      <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_17rem]">
-        <form onSubmit={onSubmit} noValidate className="space-y-4">
-          <PasswordField
-            name="currentPassword"
-            label="Current password"
-            placeholder="Your current password"
-            autoComplete="current-password"
-            value={form.currentPassword}
-            onChange={changeField}
-            visible={!!visible.currentPassword}
-            onToggle={() => toggle("currentPassword")}
-            disabled={saving}
-            focus={theme.focus}
-          />
-          <PasswordField
-            name="newPassword"
-            label="New password"
-            placeholder="At least 12 characters"
-            autoComplete="new-password"
-            value={form.newPassword}
-            onChange={changeField}
-            visible={!!visible.newPassword}
-            onToggle={() => toggle("newPassword")}
-            disabled={saving}
-            focus={theme.focus}
-          />
-          <PasswordField
-            name="confirmPassword"
-            label="Confirm new password"
-            placeholder="Repeat the new password"
-            autoComplete="new-password"
-            value={form.confirmPassword}
-            onChange={changeField}
-            visible={!!visible.confirmPassword}
-            onToggle={() => toggle("confirmPassword")}
-            disabled={saving}
-            focus={theme.focus}
-          />
-
-          <AnimatePresence initial={false}>
-            {feedback.message && (
-              <motion.div
-                key={feedback.message}
-                initial={reduce ? false : { opacity: 0, height: 0 }}
-                animate={{ opacity: 1, height: "auto" }}
-                exit={{ opacity: 0, height: 0 }}
-                transition={{ duration: 0.22 }}
-                className="overflow-hidden"
-              >
-                <div
-                  role="status"
-                  aria-live="polite"
-                  className={`flex items-start gap-2 rounded-xl border p-3 text-sm ${
-                    feedback.type === "success"
-                      ? "border-emerald-200 bg-emerald-50 text-emerald-800"
-                      : "border-rose-200 bg-rose-50 text-rose-700"
-                  }`}
-                >
-                  {feedback.type === "success" ? (
-                    <CheckCircle2 size={18} className="mt-0.5 shrink-0" />
-                  ) : (
-                    <X size={18} className="mt-0.5 shrink-0" />
-                  )}
-                  <span>{feedback.message}</span>
-                </div>
-              </motion.div>
-            )}
-          </AnimatePresence>
-
-          <button
-            type="submit"
-            disabled={saving}
-            className={`inline-flex w-full items-center justify-center gap-2 rounded-xl px-5 py-3 text-sm font-bold text-white transition active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-60 sm:w-auto ${theme.button}`}
-          >
-            {saving && <LoaderCircle size={17} className="animate-spin" />}
-            {saving ? "Updating password..." : "Update password"}
-          </button>
-        </form>
-
-        <aside className="space-y-5 rounded-2xl border border-slate-200 bg-slate-50 p-4 self-start">
-          <div>
-            <div className="flex items-center justify-between text-sm">
-              <span className="font-semibold text-slate-700">Strength</span>
-              <span className={`font-semibold ${meta.text}`}>{meta.label}</span>
-            </div>
-            <div className="mt-2 grid grid-cols-4 gap-1.5">
-              {[1, 2, 3, 4].map((step) => (
-                <div
-                  key={step}
-                  className="h-1.5 overflow-hidden rounded-full bg-slate-200"
-                >
-                  <motion.div
-                    className={`h-full rounded-full ${meta.bar}`}
-                    initial={false}
-                    animate={{ width: strength >= step ? "100%" : "0%" }}
-                    transition={{ duration: reduce ? 0 : 0.3 }}
-                  />
-                </div>
-              ))}
-            </div>
-          </div>
-
-          <ul className="space-y-2.5">
-            <Requirement met={longEnough}>At least 12 characters</Requirement>
-            <Requirement met={differs}>Different from current</Requirement>
-            <Requirement met={matches}>Both entries match</Requirement>
+    <>
+      <SectionHeader icon={ShieldCheck} title="Security" description="Manage the password for your KAIZEN account." />
+      <form onSubmit={changePassword} className="ks-security-form">
+        <div className="ks-form-fields">
+          {fields.map(([name, label, autoComplete]) => (
+            <PasswordField key={name} {...{ name, label, autoComplete }} value={form[name]} onChange={changeField} disabled={saving} />
+          ))}
+        </div>
+        <div className="ks-password-rules" id="ks-password-rules">
+          <h3>Password requirements</h3>
+          <ul>
+            {requirements.map(([met, label]) => {
+              const Icon = met ? CheckCircle2 : Circle;
+              return <li key={label} data-met={met}><Icon size={16} aria-hidden="true" /><span className="sr-only">{met ? "Met. " : "Pending. "}</span>{label}</li>;
+            })}
           </ul>
-
-          <p className="flex items-start gap-2 border-t border-slate-200 pt-4 text-xs leading-5 text-slate-500">
-            <ShieldCheck size={15} className={`mt-0.5 shrink-0 ${theme.icon}`} />
-            Your dashboard actions depend on your role and assigned permissions.
-          </p>
-        </aside>
-      </div>
-    </div>
+          {newPassword && withinLimit && (
+            <div className="ks-strength">
+              <p>Estimated strength: <strong>{["Weak", "Fair", "Good", "Strong"][strength - 1]}</strong></p>
+              <div aria-hidden="true">{[1, 2, 3, 4].map((step) => <span key={step} data-filled={step <= strength} />)}</div>
+            </div>
+          )}
+          {!withinLimit && <p className="ks-error">The new password is too long. Shorten it to continue.</p>}
+        </div>
+        {error && <p className="ks-error" role="alert">{error}</p>}
+        <div className="ks-actions">
+          <button type="submit" className="ks-button ks-primary" disabled={saving}>
+            {saving && <LoaderCircle className="animate-spin" size={17} aria-hidden="true" />}
+            {saving ? "Updating password…" : "Update password"}
+          </button>
+        </div>
+      </form>
+      <SettingNote>After changing your password, sign in again with the new one.</SettingNote>
+    </>
   );
 }
