@@ -57,6 +57,7 @@ function attachmentUrl(req, raw) {
 
 function presentTicket(req, ticket) {
   const result = ticket.toObject ? ticket.toObject() : { ...ticket };
+  delete result.submissionKey;
   if (req.user?.role === "Technician") {
     delete result.studentDetails;
     delete result.escalationEmailRecipients;

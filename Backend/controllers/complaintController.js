@@ -215,6 +215,30 @@ const isTechnician = (user) =>
 // CREATE TICKET
 // =======================================================
 
+function findHodSubmission(req) {
+  return Complaint.findOne({ createdBy: req.user.id, submissionKey: req.submissionKey });
+}
+
+function sendExistingSubmission(req, res, ticket) {
+  if (ticket.isDeleted || !canReadTicket(ticket, req.user)) {
+    return res.status(409).json({ message: "This complaint was already submitted and has since been archived." });
+  }
+  return res.json({ success: true, message: "Ticket already submitted", ticket: presentTicket(req, ticket) });
+}
+
+exports.resumeComplaintSubmission = async (req, res, next) => {
+  const key = req.get("X-Kaizen-Submission");
+  if (!key) return next();
+  if (!/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(key)) {
+    return res.status(400).json({ message: "This complaint draft has an invalid submission reference." });
+  }
+  req.submissionKey = key.toLowerCase();
+  await Complaint.init();
+  const existing = await findHodSubmission(req);
+  if (existing) return sendExistingSubmission(req, res, existing);
+  next();
+};
+
 exports.createComplaint = async (req, res) => {
   try {
     const user = await getCurrentUser(req);
@@ -365,6 +389,7 @@ exports.createComplaint = async (req, res) => {
 
     const ticket = new Complaint({
       ticketNumber: generateTicketNumber(),
+      submissionKey: req.submissionKey,
 
       title: title.trim(),
 
@@ -485,16 +510,15 @@ addTimelineEvent(
       ticket: presentTicket(req, ticket),
     });
   } catch (err) {
-    console.error(
-      "CREATE TICKET ERROR:",
-      err
-    );
-
-    return res.status(500).json({
-      message:
-        err.message ||
-        "Unable to create ticket",
-    });
+    if (err.code === 11000 && req.submissionKey && err.keyPattern?.submissionKey) {
+      const existing = await findHodSubmission(req);
+      if (existing) return sendExistingSubmission(req, res, existing);
+    }
+    if (err.name === "ValidationError") {
+      return res.status(400).json({ message: "Check the complaint details and try submitting again." });
+    }
+    console.error("CREATE TICKET ERROR:", err.name, err.code);
+    return res.status(500).json({ message: "Unable to create ticket. Your draft is still available." });
   }
 };
 

@@ -73,6 +73,7 @@ router.post(
   auth(["HOD"], {
     requireDepartment: true,
   }),
+  controller.resumeComplaintSubmission,
   handleUpload,
   controller.createComplaint
 );

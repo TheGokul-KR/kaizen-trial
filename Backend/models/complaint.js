@@ -260,6 +260,8 @@ const complaintSchema = new mongoose.Schema(
       trim: true,
     },
 
+    submissionKey: { type: String, select: false },
+
     /*
     |--------------------------------------------------------------------------
     | BASIC INFORMATION
@@ -1009,6 +1011,11 @@ complaintSchema.index({
 complaintSchema.index({
   assignedTechnician: 1,
   status: 1,
+});
+
+complaintSchema.index({ createdBy: 1, submissionKey: 1 }, {
+  unique: true,
+  partialFilterExpression: { submissionKey: { $type: "string" } },
 });
 
 complaintSchema.index({

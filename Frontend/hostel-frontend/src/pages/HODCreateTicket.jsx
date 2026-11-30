@@ -185,6 +185,7 @@ const [draftData, setDraftData] = useState(null);
 const [draftLoading, setDraftLoading] = useState(true);
 const [draftSaving, setDraftSaving] = useState(false);
   const [submitting, setSubmitting] = useState(false);
+  const [submissionKey, setSubmissionKey] = useState(() => crypto.randomUUID());
   const [loadingTicket, setLoadingTicket] = useState(isEditMode);
   const [error, setError] = useState("");
 
@@ -296,6 +297,7 @@ useEffect(() => {
       await saveHODDraft(draftId, {
         form,
         files,
+        submissionKey,
       });
     } catch (error) {
       console.error("Unable to save HOD draft:", error);
@@ -317,6 +319,7 @@ useEffect(() => {
   draftLoading,
   draftPrompt,
   submitting,
+  submissionKey,
 ]);
 
   // =====================================================
@@ -577,6 +580,7 @@ useEffect(() => {
 
   const submit = async (event) => {
     event.preventDefault();
+    if (submitting) return;
     setError("");
 
     const validationError = validate();
@@ -656,84 +660,64 @@ useEffect(() => {
       // =================================================
 
       else {
-        const data = new FormData();
-
-        data.append("title", form.title.trim());
-
-        data.append("complaintText", form.complaintText.trim());
-
-        data.append("category", form.category.toLowerCase());
-
-        if (form.subCategory.trim()) {
-          data.append("subCategory", form.subCategory.trim().toLowerCase());
-        }
-
-        data.append("priority", form.priority);
-
-        data.append("department", department.toLowerCase());
-
-        data.append("reportSource", form.reportSource);
-
-        if (form.reportSourceName.trim()) {
-          data.append("reportSourceName", form.reportSourceName.trim());
-        }
-
-        if (form.reportSourceRemarks.trim()) {
-          data.append("reportSourceRemarks", form.reportSourceRemarks.trim());
-        }
-
-        data.append("issueType", form.issueType);
-
-        data.append(
-          "location",
-          JSON.stringify({
+        const payload = {
+          title: form.title.trim(),
+          complaintText: form.complaintText.trim(),
+          category: form.category.toLowerCase(),
+          subCategory: form.subCategory.trim().toLowerCase(),
+          priority: form.priority,
+          department: department.toLowerCase(),
+          reportSource: form.reportSource,
+          reportSourceName: form.reportSourceName.trim(),
+          reportSourceRemarks: form.reportSourceRemarks.trim(),
+          issueType: form.issueType,
+          location: {
             floor: form.floor,
-
             area: form.area.trim(),
-
             roomName: form.roomName.trim(),
-
             roomNumber: form.roomNumber.trim(),
-
             locationRemarks: form.locationRemarks.trim(),
-          })
-        );
-
-        if (isClassroom) {
-          data.append(
-            "classroom",
-            JSON.stringify({
-              className: (form.className || form.roomName || form.roomNumber).trim(),
-
-              department: department.toLowerCase(),
-            })
-          );
+          },
+          classroom: isClassroom ? {
+            className: form.className.trim() || form.roomName.trim() || form.roomNumber.trim(),
+            department: department.toLowerCase(),
+          } : {},
+          studentDetails: {
+            provided: form.studentProvided,
+            name: form.studentProvided ? form.studentName.trim() : "",
+            registerNumber: form.studentProvided ? form.registerNumber.trim() : "",
+            className: form.studentProvided ? form.studentClassName.trim() : "",
+            remarks: form.studentProvided ? form.studentRemarks.trim() : "",
+          },
+        };
+        let data = payload;
+        if (files.length > 0) {
+          data = new FormData();
+          for (const [field, value] of Object.entries(payload)) {
+            data.append(field, typeof value === "object" ? JSON.stringify(value) : value);
+          }
+          files.forEach(file => data.append("images", file));
         }
 
-        data.append(
-          "studentDetails",
-          JSON.stringify({
-            provided: form.studentProvided,
+        // Persist the same reference if the app closes while a request is in flight.
+        try {
+          await saveHODDraft(draftId, { form, files, submissionKey });
+        } catch (error) {
+          console.warn("Unable to save the complaint draft before submitting:", error);
+        }
 
-            name: form.studentProvided ? form.studentName.trim() : "",
-
-            registerNumber: form.studentProvided ? form.registerNumber.trim() : "",
-
-            className: form.studentProvided ? form.studentClassName.trim() : "",
-
-            remarks: form.studentProvided ? form.studentRemarks.trim() : "",
-          })
-        );
-
-        // -----------------------------------------------
-        // Attach validated media
-        // -----------------------------------------------
-
-        files.forEach((file) => {
-          data.append("images", file);
-        });
-
-        response = await api.post("/complaints", data);
+        const config = {
+          headers: { "X-Kaizen-Submission": submissionKey },
+          timeout: files.length ? 90_000 : 65_000,
+        };
+        try {
+          response = await api.post("/complaints", data, config);
+        } catch (error) {
+          const interrupted = error.code === "ERR_NETWORK" || [502, 504].includes(error.response?.status);
+          if (!interrupted) throw error;
+          await new Promise(resolve => window.setTimeout(resolve, 800));
+          response = await api.post("/complaints", data, config);
+        }
       }
 
       // =================================================
@@ -763,7 +747,7 @@ useEffect(() => {
         err.response?.data?.message ||
         (isEditMode
           ? "Couldn’t confirm the update. Check the ticket before trying again."
-          : "Couldn’t confirm that your ticket was saved. Check My Tickets before submitting again.")
+          : "Couldn’t confirm that your complaint was saved. Your form is still here. Try submitting again.")
       );
     } finally {
       setSubmitting(false);
@@ -844,6 +828,7 @@ useEffect(() => {
           onClick={async () => {
             try {
               await deleteHODDraft(draftId);
+              setSubmissionKey(crypto.randomUUID());
               setDraftData(null);
               setDraftPrompt(false);
               setDraftChecked(true);
@@ -861,6 +846,7 @@ useEffect(() => {
           type="button"
           onClick={() => {
             setForm(draftData.form);
+            if (draftData.submissionKey) setSubmissionKey(draftData.submissionKey);
             setFiles(draftData.files || []);
             setDraftPrompt(false);
             setDraftChecked(true);
