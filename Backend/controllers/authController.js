@@ -7,10 +7,7 @@ const bcrypt = require("bcryptjs");
 const PushSubscription = require("../models/PushSubscription");
 const { hash, revokeSession, sessionVersionFilter, issueSession, clearSessionCookie } = require("../utils/session");
 
-const {
-  sendEmail,
-  sendOTPEmail,
-} = require("../utils/mailer");
+const { sendOTPEmail } = require("../utils/mailer");
 /* =========================================================
    HELPERS
    ========================================================= */

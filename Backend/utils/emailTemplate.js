@@ -9,51 +9,81 @@ const escapeHtml = (value = "") =>
 
 const BRAND = {
   name: "KAIZEN",
-  tagline: "Small Fixes, Better Campus.",
+  tagline: "Small fixes. Better campus.",
   product: "IIET Maintenance System",
   institution: "Indira Gandhi Institute of Engineering and Technology",
-  teal: "#0B7F8C",
-  aqua: "#27CFD2",
-  green: "#5BE3A1",
-  ink: "#152536",
-  muted: "#617184",
-  page: "#F2F6F8",
-  border: "#E2EAF0",
+  forest: "#092F25",
+  green: "#226045",
+  lime: "#D9F876",
+  cream: "#F6F8EF",
+  ink: "#153C2E",
+  muted: "#486357",
+  border: "#DCE7DD",
 };
 
-const getLogoHtml = () => {
-  const logoUrl = String(process.env.KAIZEN_LOGO_URL || "").trim();
-
-  // For best email-client compatibility, set KAIZEN_LOGO_URL to a public HTTPS PNG.
-  // The CSS tile fallback keeps the header branded if no image URL is configured.
-  if (logoUrl && /^https:\/\/\S+$/i.test(logoUrl)) {
-    return `<img src="${escapeHtml(logoUrl)}" width="48" height="48" alt="KAIZEN logo" style="display:block;width:48px;height:48px;border:0;border-radius:14px;" />`;
+const parseWebUrl = (value) => {
+  const url = URL.parse(String(value || "").trim());
+  if (!url || url.username || url.password) return null;
+  if (url.protocol === "https:") return url;
+  if (url.protocol === "http:" && ["localhost", "127.0.0.1", "[::1]"].includes(url.hostname)) {
+    return url;
   }
+  return null;
+};
 
-  return `<div style="width:48px;height:48px;line-height:48px;text-align:center;border-radius:14px;background:#0B7F8C;color:#ffffff;font-family:Arial,Helvetica,sans-serif;font-size:25px;font-weight:800;">K</div>`;
+const getSiteUrl = () =>
+  parseWebUrl(process.env.FRONTEND_URL || process.env.CLIENT_URL || "http://localhost:5173");
+
+const getLogoHtml = () => {
+  const site = getSiteUrl();
+  const campusLogo = site?.protocol === "https:" ? new URL("/icons/campus-192.png", site) : null;
+  const logo = parseWebUrl(process.env.KAIZEN_LOGO_URL);
+  const source = logo?.protocol === "https:" ? logo : campusLogo;
+  return source
+    ? `<td valign="middle" width="58"><img src="${escapeHtml(source.href)}" width="44" height="44" alt="" style="display:block;width:44px;height:44px;border:0;border-radius:11px;" /></td>`
+    : "";
+};
+
+const renderParagraph = (text) =>
+  `<p style="margin:0 0 16px;font-size:15px;line-height:1.65;color:${BRAND.muted};">${escapeHtml(text)}</p>`;
+
+const renderDetails = (details) => {
+  const rows = details.filter(([, value]) => value != null && value !== "").map(([label, value]) =>
+    `<tr><td style="padding:7px 0;font-size:14px;line-height:1.45;word-break:break-word;">
+      <strong style="color:${BRAND.muted};">${escapeHtml(label)}</strong><br>
+      <span style="color:${BRAND.ink};">${escapeHtml(value)}</span>
+    </td></tr>`
+  );
+  if (rows.length === 0) return "";
+
+  return `<table role="presentation" cellpadding="0" cellspacing="0" border="0" width="100%" style="margin:0 0 20px;background:${BRAND.cream};border:1px solid ${BRAND.border};border-radius:12px;">
+    <tr><td style="padding:10px 16px;">
+      <table role="presentation" cellpadding="0" cellspacing="0" border="0" width="100%">${rows.join("")}</table>
+    </td></tr>
+  </table>`;
 };
 
 const renderEmail = ({
   preheader = "",
-  eyebrow = "IIET MAINTENANCE SYSTEM",
+  eyebrow = BRAND.product,
   title,
   introHtml = "",
   contentHtml = "",
-  actionUrl = "",
-  actionLabel = "",
+  actionUrl,
+  actionLabel,
   noteHtml = "",
 }) => {
-  const safePreheader = escapeHtml(preheader);
-  const safeEyebrow = escapeHtml(eyebrow);
   const safeTitle = escapeHtml(title || BRAND.product);
-  const safeActionLabel = escapeHtml(actionLabel);
-  const safeActionUrl = String(actionUrl || "").trim();
-  const actionHtml =
-    safeActionUrl &&
-    safeActionLabel &&
-    /^https:\/\/\S+$/i.test(safeActionUrl)
-      ? `<tr><td align="center" style="padding:8px 0 24px;"><a href="${escapeHtml(safeActionUrl)}" style="display:inline-block;padding:14px 24px;background:#0B7F8C;border:1px solid #0B7F8C;border-radius:9px;color:#ffffff;font-family:Arial,Helvetica,sans-serif;font-size:15px;font-weight:700;text-decoration:none;">${safeActionLabel}</a></td></tr>`
-      : "";
+  const link = parseWebUrl(actionUrl);
+  const actionHtml = link && actionLabel
+    ? `<tr><td style="padding:1px 24px 20px;">
+      <table role="presentation" cellpadding="0" cellspacing="0" border="0"><tr>
+        <td bgcolor="${BRAND.green}" style="border-radius:9px;">
+          <a href="${escapeHtml(link.href)}" style="display:inline-block;padding:13px 20px;border:1px solid ${BRAND.green};border-radius:9px;color:#ffffff;font-size:15px;line-height:1.4;font-weight:700;text-decoration:none;">${escapeHtml(actionLabel)}</a>
+        </td>
+      </tr></table>
+    </td></tr>`
+    : "";
 
   return `<!doctype html>
 <html lang="en">
@@ -63,41 +93,31 @@ const renderEmail = ({
   <meta name="color-scheme" content="light">
   <title>${safeTitle}</title>
 </head>
-<body style="margin:0;padding:0;background:${BRAND.page};font-family:Arial,Helvetica,sans-serif;color:${BRAND.ink};">
-  <div style="display:none!important;visibility:hidden;opacity:0;color:transparent;height:0;width:0;overflow:hidden;mso-hide:all;">${safePreheader}</div>
-  <table role="presentation" cellpadding="0" cellspacing="0" border="0" width="100%" style="background:${BRAND.page};width:100%;">
-    <tr><td align="center" style="padding:28px 12px;">
-      <table role="presentation" cellpadding="0" cellspacing="0" border="0" width="600" style="width:100%;max-width:600px;background:#ffffff;border:1px solid ${BRAND.border};border-radius:16px;overflow:hidden;">
-        <tr><td style="padding:24px 28px;background:#102A3A;border-bottom:4px solid ${BRAND.aqua};">
-          <table role="presentation" cellpadding="0" cellspacing="0" border="0" width="100%">
-            <tr>
-              <td width="60" valign="middle">${getLogoHtml()}</td>
-              <td valign="middle" style="padding-left:13px;">
-                <div style="font-size:22px;line-height:1.2;font-weight:800;letter-spacing:1.8px;color:#ffffff;">${BRAND.name}</div>
-                <div style="margin-top:5px;font-size:12px;line-height:1.4;color:#B9D7DE;">${BRAND.tagline}</div>
-              </td>
-            </tr>
-          </table>
-          <div style="padding-top:19px;font-size:11px;line-height:1.4;letter-spacing:1.2px;font-weight:700;color:#7FE4E3;">${safeEyebrow}</div>
-          <div style="padding-top:5px;font-size:13px;line-height:1.5;color:#E5F0F3;">${BRAND.product}</div>
+<body style="margin:0;padding:0;background:${BRAND.cream};font-family:Arial,Helvetica,sans-serif;color:${BRAND.ink};">
+  <div style="display:none;visibility:hidden;opacity:0;height:0;width:0;overflow:hidden;mso-hide:all;">${escapeHtml(preheader)}</div>
+  <table role="presentation" cellpadding="0" cellspacing="0" border="0" width="100%" bgcolor="${BRAND.cream}">
+    <tr><td align="center" style="padding:24px 12px;">
+      <table role="presentation" cellpadding="0" cellspacing="0" border="0" width="100%" bgcolor="#ffffff" style="width:100%;max-width:560px;border:1px solid ${BRAND.border};border-radius:14px;overflow:hidden;">
+        <tr><td bgcolor="${BRAND.forest}" style="padding:18px 24px;border-bottom:3px solid ${BRAND.lime};">
+          <table role="presentation" cellpadding="0" cellspacing="0" border="0"><tr>
+            ${getLogoHtml()}
+            <td valign="middle">
+              <div style="font-size:21px;line-height:1.2;font-weight:800;letter-spacing:2.2px;color:#fafbf5;">${BRAND.name}</div>
+              <div style="margin-top:4px;font-size:12px;line-height:1.4;color:#cde4d4;">${BRAND.tagline}</div>
+            </td>
+          </tr></table>
         </td></tr>
-        <tr><td style="padding:30px 28px 12px;">
-          <h1 style="margin:0 0 14px;font-size:25px;line-height:1.25;color:${BRAND.ink};font-weight:750;">${safeTitle}</h1>
+        <tr><td style="padding:24px 24px 0;">
+          <div style="margin:0 0 8px;font-size:11px;line-height:1.45;letter-spacing:1.5px;text-transform:uppercase;font-weight:700;color:${BRAND.green};">${escapeHtml(eyebrow)}</div>
+          <h1 style="margin:0 0 14px;font-size:26px;line-height:1.2;font-weight:700;color:${BRAND.ink};">${safeTitle}</h1>
           ${introHtml}
+          ${contentHtml}
         </td></tr>
-        <tr><td style="padding:0 28px;">
-          <table role="presentation" cellpadding="0" cellspacing="0" border="0" width="100%">
-            <tr><td>${contentHtml}</td></tr>
-            ${actionHtml}
-          </table>
-          ${noteHtml ? `<div style="padding-top:6px;">${noteHtml}</div>` : ""}
-        </td></tr>
-        <tr><td style="padding:24px 28px 26px;">
-          <div style="border-top:1px solid ${BRAND.border};padding-top:18px;font-size:12px;line-height:1.7;color:${BRAND.muted};">
-            <strong style="color:${BRAND.ink};">${BRAND.name} · ${BRAND.product}</strong><br>
-            ${BRAND.institution}<br>
-            <span style="color:#8292A0;">This is an automated message. Please do not reply directly to this email.</span>
-          </div>
+        ${actionHtml}
+        ${noteHtml ? `<tr><td style="padding:0 24px;">${noteHtml}</td></tr>` : ""}
+        <tr><td bgcolor="${BRAND.cream}" style="padding:15px 24px;border-top:1px solid ${BRAND.border};font-size:12px;line-height:1.55;color:${BRAND.muted};">
+          <strong style="color:${BRAND.ink};">${BRAND.product}</strong><br>
+          ${BRAND.institution}
         </td></tr>
       </table>
     </td></tr>
@@ -106,4 +126,4 @@ const renderEmail = ({
 </html>`;
 };
 
-module.exports = { BRAND, escapeHtml, renderEmail };
+module.exports = { BRAND, escapeHtml, getSiteUrl, renderDetails, renderEmail, renderParagraph };

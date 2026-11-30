@@ -2,7 +2,7 @@ const Complaint = require("../models/complaint");
 const User = require("../models/User");
 const { createHash, randomUUID } = require("node:crypto");
 const { sendEmail } = require("../utils/mailer");
-const { escapeHtml } = require("../utils/emailTemplate");
+const { BRAND, getSiteUrl, renderDetails, renderEmail, renderParagraph } = require("../utils/emailTemplate");
 const { hasAdminPermission } = require("../utils/adminAccess");
 const { emitTicketEvent } = require("../utils/liveEvents");
 const JobLease = require("../models/JobLease");
@@ -59,7 +59,7 @@ const sendEscalationEmails = async ({
   respectRetryDelay = false,
 }) => {
   try {
-const recipients = await getEscalationRecipients(ticket);
+    const recipients = await getEscalationRecipients(ticket);
     if (!recipients.length) {
       console.log(
         "⚠️ No active Admin / Management Admin email recipients found"
@@ -68,202 +68,49 @@ const recipients = await getEscalationRecipients(ticket);
       return false;
     }
 
-    const complaintId =
-      ticket.complaintId || ticket._id?.toString();
-
-const subject =
-  level === 1
-    ? `⚠️ KAIZEN | Assignment Delay | ${complaintId}`
-    : `🚨 KAIZEN | ETA Exceeded | ${complaintId}`;
-
+    const complaintId = ticket.complaintId || ticket._id?.toString();
+    const subject = `${type} · ${complaintId} | KAIZEN`;
     const location = [
       ticket.location?.floor,
       ticket.location?.area,
       ticket.location?.roomName,
       ticket.location?.roomNumber,
-    ]
-      .filter(Boolean)
-      .join(" • ") || "Engineering Block";
+    ].filter(Boolean).join(" • ") || "Engineering Block";
 
-const technician =
-  ticket.technicianNameSnapshot ||
-  ticket.assignedTechnicianName ||
-  ticket.assignedTechnician?.name ||
-  "Assigned Technician";
-
+    const technician = ticket.technicianNameSnapshot ||
+      ticket.assignedTechnicianName || ticket.assignedTechnician?.name || "Assigned Technician";
     const eta = ticket.technicianExpectedResolutionAt
-      ? new Date(
-          ticket.technicianExpectedResolutionAt
-        ).toLocaleString("en-IN", {
-          dateStyle: "medium",
-          timeStyle: "short",
-        })
+      ? new Date(ticket.technicianExpectedResolutionAt).toLocaleString("en-IN", {
+        dateStyle: "medium", timeStyle: "short", timeZone: "Asia/Kolkata",
+      }) + " IST"
       : "Not available";
 
-    const html = `
-<!DOCTYPE html>
-<html>
-<head>
-  <meta charset="UTF-8" />
-<title>KAIZEN | Ticket Escalation</title>
-</head>
-<body style="
-  margin:0;
-  padding:0;
-  background:#f4f6f8;
-  font-family:Arial,Helvetica,sans-serif;
-">
-  <div style="
-    max-width:650px;
-    margin:30px auto;
-    background:#ffffff;
-    border-radius:14px;
-    padding:32px;
-    box-shadow:0 4px 20px rgba(0,0,0,0.08);
-  ">
-    <h2 style="margin-top:0;color:#111827;">
-KAIZEN  
-  </h2>
+    const details = [
+      ["Ticket ID", complaintId],
+      ["Escalation level", `Level ${level}`],
+      ["Status", ticket.status || "Unknown"],
+      ["Technician", technician],
+      ["Location", location],
+      ["Expected resolution", eta],
+    ];
+    const site = getSiteUrl();
+    const review = "Open KAIZEN to review this ticket and decide what action to take.";
+    const html = renderEmail({
+      preheader: `${type} for maintenance ticket ${complaintId}.`,
+      eyebrow: "Maintenance escalation",
+      title: type,
+      introHtml: renderParagraph(message),
+      contentHtml: renderDetails(details),
+      actionUrl: site?.origin,
+      actionLabel: "Open KAIZEN",
+      noteHtml: renderParagraph(review),
+    });
+    const text = [
+      BRAND.name, BRAND.tagline, "", type, message, "",
+      ...details.map(([label, value]) => `${label}: ${value}`),
+      "", review, site?.origin, "", BRAND.product, BRAND.institution,
+    ].join("\n");
 
-    <div style="
-      background:#fff4e5;
-      border-left:5px solid #f59e0b;
-      padding:16px;
-      margin:20px 0;
-      border-radius:8px;
-    ">
-      <strong>
-        ${escapeHtml(level === 1
-          ? "Assignment Delay Escalation"
-          : "ETA Exceeded Escalation")}
-      </strong>
-
-      <p style="margin-bottom:0;color:#4b5563;">
-        ${escapeHtml(message)}
-      </p>
-    </div>
-
-    <table style="
-      width:100%;
-      border-collapse:collapse;
-      margin-top:20px;
-    ">
-      <tr>
-        <td style="padding:9px 0;color:#6b7280;">Ticket ID</td>
-        <td style="padding:9px 0;font-weight:bold;">
-          ${escapeHtml(complaintId)}
-        </td>
-      </tr>
-
-      <tr>
-        <td style="padding:9px 0;color:#6b7280;">
-          Escalation Level
-        </td>
-        <td style="padding:9px 0;font-weight:bold;">
-          Level ${escapeHtml(level)}
-        </td>
-      </tr>
-
-      <tr>
-        <td style="padding:9px 0;color:#6b7280;">
-          Escalation Type
-        </td>
-        <td style="padding:9px 0;font-weight:bold;">
-          ${escapeHtml(type)}
-        </td>
-      </tr>
-
-      <tr>
-        <td style="padding:9px 0;color:#6b7280;">
-          Current Status
-        </td>
-        <td style="padding:9px 0;font-weight:bold;">
-          ${escapeHtml(ticket.status || "Unknown")}
-        </td>
-      </tr>
-
-      <tr>
-        <td style="padding:9px 0;color:#6b7280;">
-          Technician
-        </td>
-        <td style="padding:9px 0;font-weight:bold;">
-          ${escapeHtml(technician)}
-        </td>
-      </tr>
-
-      <tr>
-        <td style="padding:9px 0;color:#6b7280;">Location</td>
-        <td style="padding:9px 0;font-weight:bold;">
-          ${escapeHtml(location)}
-        </td>
-      </tr>
-
-      <tr>
-        <td style="padding:9px 0;color:#6b7280;">
-          Expected Resolution
-        </td>
-        <td style="padding:9px 0;font-weight:bold;">
-          ${escapeHtml(eta)}
-        </td>
-      </tr>
-    </table>
-
-    <hr style="
-      border:none;
-      border-top:1px solid #e5e7eb;
-      margin:25px 0;
-    " />
-
-    <p style="
-      color:#6b7280;
-      font-size:13px;
-      line-height:1.6;
-    ">
-      Please review this ticket in the IIET Engineering Block
-      Maintenance System and take the necessary action.
-    </p>
-
-    <p style="
-      color:#9ca3af;
-      font-size:12px;
-      margin-bottom:0;
-    ">
-KAIZEN | Small Fixes, Better Campus.
-    </p>
-  </div>
-</body>
-</html>
-`;
-
-const text = `
-KAIZEN | TICKET ESCALATION
-Small Fixes, Better Campus.
-IIET Maintenance System
-Indira Gandhi Institute of Engineering and Technology
-
-Ticket ID: ${complaintId}
-Escalation Level: ${level}
-Escalation Type: ${type}
-
-Message:
-${message}
-
-Current Status:
-${ticket.status || "Unknown"}
-
-Technician:
-${technician}
-
-Location:
-${location}
-
-Expected Resolution:
-${eta}
-
-Please review the ticket in the KAIZEN IIET Maintenance System and take the necessary action.
-
-KAIZEN | Small Fixes, Better Campus.
-`;
     // Initialize recipient tracking for this escalation event.
     if (!historyEntry.emailRecipients) {
       historyEntry.emailRecipients = [];
