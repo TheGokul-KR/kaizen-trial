@@ -96,17 +96,18 @@ module.exports = function auth(allowedRoles = [], options = {}) {
 
       next();
     } catch (err) {
-      console.error("AUTH ERROR:", err.message);
-
       if (err.name === "TokenExpiredError") {
         return res.status(401).json({
           message: "Session expired",
         });
       }
 
-      return res.status(401).json({
-        message: "Invalid or expired token",
-      });
+      if (err.name === "JsonWebTokenError" || err.name === "NotBeforeError") {
+        return res.status(401).json({ message: "Invalid or expired token" });
+      }
+
+      console.error("Session verification unavailable:", err.name);
+      return res.status(503).json({ message: "Could not check your sign-in. Please try again." });
     }
   };
 };

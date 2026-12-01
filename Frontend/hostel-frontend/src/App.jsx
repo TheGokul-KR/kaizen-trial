@@ -95,29 +95,67 @@ const RedirectIfLoggedIn = ({ children }) => {
 ========================================================= */
 
 function App() {
-  const [checkingSession, setCheckingSession] = useState(true);
+  const [sessionState, setSessionState] = useState("checking");
+  const [sessionAttempt, setSessionAttempt] = useState(0);
 
   useEffect(() => {
     const request = new AbortController();
+    let retryTimer;
     sessionStorage.removeItem("token");
     localStorage.removeItem("token");
-    api.get("/auth/session", { signal: request.signal, timeout: 8000 })
-      .then(({ data }) => {
-        if (!request.signal.aborted) {
-          storeSessionProfile(data.user);
-          void syncAndroidPush(String(data.user.id)).catch(() => {});
+
+    async function checkSession(retrying = false) {
+      try {
+        const { data } = await api.get("/auth/session", {
+          signal: request.signal,
+          timeout: retrying ? 40_000 : 20_000,
+        });
+        if (request.signal.aborted) return;
+        if (!data?.user?.id || !data.user.role) throw new Error("Incomplete sign-in response");
+        storeSessionProfile(data.user);
+        void syncAndroidPush(String(data.user.id)).catch(() => {});
+        setSessionState("ready");
+      } catch (error) {
+        if (request.signal.aborted) return;
+        if (error.response?.status === 401) {
+          clearSession();
+          setSessionState("ready");
+        } else if (retrying) {
+          setSessionState("unavailable");
+        } else {
+          setSessionState("retrying");
+          retryTimer = window.setTimeout(() => void checkSession(true), 1_500);
         }
-      })
-      .catch(() => {
-        if (!request.signal.aborted) clearSession();
-      })
-      .finally(() => {
-        if (!request.signal.aborted) setCheckingSession(false);
-      });
-    return () => request.abort();
-  }, []);
+      }
+    }
+
+    void checkSession();
+    return () => {
+      request.abort();
+      window.clearTimeout(retryTimer);
+    };
+  }, [sessionAttempt]);
+
+  function retrySession() {
+    setSessionState("checking");
+    setSessionAttempt(attempt => attempt + 1);
+  }
 
   const loading = <BrandLoader />;
+  const sessionLoading = <BrandLoader label={sessionState === "retrying" ? "Still connecting to KAIZEN…" : "Checking sign-in…"} />;
+  const sessionUnavailable = (
+    <main className="kaizen-loading px-5 text-center">
+      <h1 className="text-xl font-bold">Couldn’t check your sign-in</h1>
+      <p role="status" className="max-w-xs text-sm">Check your connection and try again to reopen KAIZEN.</p>
+      <button
+        type="button"
+        onClick={retrySession}
+        className="min-h-11 rounded-xl bg-emerald-800 px-6 py-2 text-sm font-bold text-white hover:bg-emerald-900"
+      >
+        Try again
+      </button>
+    </main>
+  );
   return (
     <MotionConfig reducedMotion="user">
     <BrowserRouter>
@@ -134,7 +172,7 @@ function App() {
             PUBLIC
         ===================================================== */}
       <Suspense fallback={loading}>
-        {checkingSession ? loading : <Routes>
+        {sessionState === "unavailable" ? sessionUnavailable : sessionState !== "ready" ? sessionLoading : <Routes>
         <Route path="/management" element={<ProtectedRoute allowedRoles={["managementadmin"]}><DashboardEntry><ManagementDashboard /></DashboardEntry></ProtectedRoute>} />
         <Route
           path="/"
