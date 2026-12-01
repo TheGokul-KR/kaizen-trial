@@ -34,8 +34,8 @@ android {
         applicationId (production ? 'com.kaizen.iiet' : 'com.kaizen.iiet.trial')
         minSdk 24
         targetSdk 36
-        versionCode (production ? 2 : 7)
-        versionName (production ? '1.1.0' : '1.5.0-trial')
+        versionCode (production ? 3 : 8)
+        versionName (production ? '1.2.0' : '1.6.0-trial')
 
         manifestPlaceholders = [kaizenHost: origin.host.toLowerCase(Locale.ROOT)]
         resValue 'string', 'kaizen_launch_url', site + '/'

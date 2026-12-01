@@ -4,6 +4,7 @@ const PushSubscription = require("../models/PushSubscription");
 const User = require("../models/User");
 const RevokedSession = require("../models/RevokedSession");
 const { hasAdminPermission } = require("./adminAccess");
+const { canReadTicket, sameId } = require("./ticketAccess");
 const { normalizePushEndpoint } = require("./pushEndpoint");
 const { sessionAudience } = require("./session");
 const { androidPushAvailable, sendAndroidPush } = require("./androidPush");
@@ -53,13 +54,17 @@ async function sendToSubscription(sub, payload) {
   }
 }
 
-async function sendPushToUsers(userIds, payload) {
+async function sendPushToUsers(userIds, payload, { ticket, actorId } = {}) {
   const ids = (Array.isArray(userIds) ? userIds : [userIds]).filter(Boolean);
+  if (!ids.length) return { attempted: 0, succeeded: 0, failed: 0 };
   try {
     const users = await User.find({
       _id: { $in: ids }, isActive: true, accountActivated: true, isDeleted: { $ne: true },
-    }).select("role permissions +isInitialAdmin +sessionVersion").lean();
-    const eligible = new Map(users.filter(user => user.role !== "Admin" || hasAdminPermission(user, "tickets.view"))
+    }).select("role department permissions +isInitialAdmin +sessionVersion").lean();
+    const eligible = new Map(users.filter(user =>
+      !sameId(user._id, actorId) && (ticket
+        ? canReadTicket(ticket, { ...user, id: user._id })
+        : user.role !== "Admin" || hasAdminPermission(user, "tickets.view")))
       .map(user => [String(user._id), user]));
     const androidAvailable = androidPushAvailable();
     const subscriptions = await PushSubscription.find({
@@ -80,55 +85,17 @@ async function sendPushToUsers(userIds, payload) {
   }
 }
 
-async function sendPushToRole(role, payload) {
-  const users = await User.find({ role, isActive: true, accountActivated: true, isDeleted: { $ne: true } }).select("_id").lean();
-  return sendPushToUsers(users.map(user => user._id), payload);
+async function sendPushToRole(role, payload, options) {
+  const filter = { role, isActive: true, accountActivated: true, isDeleted: { $ne: true } };
+  if (role === "HOD" && options?.ticket) filter.department = options.ticket.department;
+  const users = await User.find(filter).select("_id").lean();
+  return sendPushToUsers(users.map(user => user._id), payload, options);
 }
 
 
 // ── PAYLOAD BUILDERS ─────────────────────────────────────
 // These build the notification object the browser displays
 
-// Trigger 1: New complaint assigned → technician
-function buildComplaintAssignedPayload({ complaintId, roomNumber, category, priority }) {
-  const priorityEmoji =
-    priority === "High"   ? "🔴" :
-    priority === "Medium" ? "🟡" : "🟢";
-
-  return {
-    title: "🔧 New Job Assigned",
-    body:  `Room ${roomNumber} · ${category} · ${priorityEmoji} ${priority} Priority`,
-    icon:  "/icon-192.png",
-    badge: "/icon-72.png",
-    tag:   `complaint-${complaintId}`,   // replaces previous notification for same complaint
-    data: {
-      url: `/technician/complaint/${complaintId}`
-    },
-    actions: [
-      { action: "view", title: "View Job" }
-    ],
-    vibrate: [200, 100, 200],
-    requireInteraction: priority === "High"  // stays on screen until dismissed for High priority
-  };
-}
-// Trigger: Technician accepts an assigned complaint → HOD and admins
-function buildComplaintAcceptedPayload({
-  complaintId,
-  roomNumber,
-  category,
-  technicianName,
-}) {
-  return {
-    title: "✅ Job Accepted",
-    body: `Room ${roomNumber} · ${category} · Accepted by ${technicianName}`,
-    icon: "/icons/icon-192.png",
-    badge: "/icons/icon-192.png",
-    tag: `accepted-${complaintId}`,
-    data: {
-      url: `/admin/complaints/${complaintId}`,
-    },
-  };
-}
 // Trigger 2: Technician marks Resolved → student
 function buildComplaintResolvedPayload({ complaintId, roomNumber, category, technicianName }) {
   return {
@@ -153,6 +120,10 @@ function buildPendingAlertPayload({ complaintId, roomNumber, category, hoursOld,
   return {
     title: "⚠️ Complaint Unattended",
     body:  `Room ${roomNumber} · ${category} · ${Math.floor(hoursOld)}h without resolution · ${technicianName || "Unassigned"}`,
+    androidText: {
+      title: "Complaint needs attention",
+      body: "The complaint has been waiting for a resolution. Open it to review the status.",
+    },
     icon:  "/icon-192.png",
     badge: "/icon-72.png",
     tag:   `pending-alert-${complaintId}`,
@@ -166,43 +137,9 @@ function buildPendingAlertPayload({ complaintId, roomNumber, category, hoursOld,
     requireInteraction: true
   };
 }
-function buildResolutionSubmittedPayload({
-  complaintId,
-  roomNumber,
-  category,
-}) {
-  return {
-    title: "Resolution Awaiting Review",
-    body: `Room ${roomNumber} · ${category} · Please review the technician's resolution.`,
-    tag: `resolution-submitted-${complaintId}`,
-    data: {
-      url: `/hod/tickets/${complaintId}`,
-    },
-  };
-}
-
-function buildResolutionApprovedPayload({
-  complaintId,
-  roomNumber,
-  category,
-}) {
-  return {
-    title: "Job Completed",
-    body: `Room ${roomNumber} · ${category} · Your resolution was approved by the HOD.`,
-    tag: `resolution-approved-${complaintId}`,
-    data: {
-      url: `/technician/complaint/${complaintId}`,
-    },
-  };
-}
-
 module.exports = {
   sendPushToUsers,
   sendPushToRole,
-  buildComplaintAssignedPayload,
-  buildComplaintAcceptedPayload,
   buildComplaintResolvedPayload,
   buildPendingAlertPayload,
-  buildResolutionSubmittedPayload,
-  buildResolutionApprovedPayload,
 };

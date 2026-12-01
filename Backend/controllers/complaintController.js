@@ -8,14 +8,7 @@ const { emitTicketEvent } = require("../utils/liveEvents");
 const { presentTicket } = require("../utils/ticketMedia");
 const { assignableStatuses, resolutionUploadStatuses } = require("../utils/ticketWorkflow");
 const { withTechnicianWorkload } = require("../utils/technicianWorkload");
-const {
-  sendPushToUsers,
-  sendPushToRole,
-  buildComplaintAssignedPayload,
-  buildComplaintAcceptedPayload,
-  buildResolutionSubmittedPayload,
-  buildResolutionApprovedPayload,
-} = require("../utils/pushService");
+const { notifyTicketAction } = require("../utils/ticketNotifications");
 // =======================================================
 // HELPERS
 // =======================================================
@@ -509,7 +502,8 @@ addTimelineEvent(
 );
 
     await ticket.save();
-      req.attachmentsSaved = true;
+    req.attachmentsSaved = true;
+    notifyTicketAction("submitted", ticket, user._id);
 
     emitTicketUpdate(
       req,
@@ -1115,10 +1109,8 @@ if (
 
     // Once HOD corrects a returned ticket,
     // send it back to Admin Review.
-    if (
-      ticket.status ===
-      "Returned to HOD"
-    ) {
+    const resubmitted = ticket.status === "Returned to HOD";
+    if (resubmitted) {
       ticket.status =
         "Admin Review";
 
@@ -1143,6 +1135,7 @@ if (
     );
 
 await ticket.save();
+if (resubmitted) notifyTicketAction("resubmitted", ticket, user._id);
 
 // Preserve existing Socket.IO updates.
 emitTicketUpdate(
@@ -1251,6 +1244,7 @@ exports.verifyComplaint = async (
     );
 
     await ticket.save();
+    notifyTicketAction("verified", ticket, user._id);
 
     emitTicketUpdate(
       req,
@@ -1319,6 +1313,7 @@ exports.returnComplaintToHOD = async (
       });
     }
 
+    const alreadyReturned = ticket.status === "Returned to HOD";
     ticket.status =
       "Returned to HOD";
 
@@ -1342,6 +1337,7 @@ exports.returnComplaintToHOD = async (
     );
 
     await ticket.save();
+    if (!alreadyReturned) notifyTicketAction("returned", ticket, user._id);
 
     emitTicketUpdate(
       req,
@@ -1835,30 +1831,9 @@ ticket.technicianNameSnapshot =
 
       await ticket.save();
       emitTicketUpdate(req, "ticketAssigned", ticket, previousTechnician?._id);
+      notifyTicketAction("assigned", ticket, user._id);
 
-// Send a background push notification to the assigned technician.
-try {
-  await sendPushToUsers(
-    [technician._id],
-    buildComplaintAssignedPayload({
-      complaintId: ticket._id.toString(),
-      roomNumber:
-        ticket.location?.roomNumber ||
-        ticket.location?.roomName ||
-        ticket.location?.area ||
-        "N/A",
-      category: ticket.category || ticket.title || "Maintenance",
-      priority: ticket.priority || "Medium",
-    })
-  );
-} catch (pushError) {
-  console.error(
-    "[PushService] Assignment notification error:",
-    pushError.message
-  );
-}
-
-return res.json(presentTicket(req, ticket));
+      return res.json(presentTicket(req, ticket));
     } catch (err) {
       console.error(
         "ASSIGN TECHNICIAN ERROR:",
@@ -1988,35 +1963,7 @@ exports.acceptComplaint =
         ticket
       );
 
-      // Notify Admin only after the technician accepts the job.
-      try {
-        const pushResult = await sendPushToRole(
-          "Admin",
-          buildComplaintAcceptedPayload({
-            complaintId: ticket._id.toString(),
-            roomNumber:
-              ticket.location?.roomNumber ||
-              ticket.location?.roomName ||
-              ticket.location?.area ||
-              "N/A",
-            category:
-              ticket.category ||
-              ticket.title ||
-              "Maintenance",
-            technicianName: user.name || "Technician",
-          })
-        );
-
-        console.log(
-          "[PushService] Technician acceptance notification:",
-          pushResult
-        );
-      } catch (pushError) {
-        console.error(
-          "[PushService] Acceptance notification error:",
-          pushError.message
-        );
-      }
+      notifyTicketAction("accepted", ticket, user._id);
 
       return res.json(presentTicket(req, ticket));
 
@@ -2158,6 +2105,7 @@ exports.startComplaint = async (req, res) => {
     );
 
     await ticket.save();
+    notifyTicketAction("started", ticket, user._id);
 
     emitTicketUpdate(
       req,
@@ -2355,31 +2303,8 @@ ticket.status =
 
       await ticket.save();
       req.attachmentsSaved = true;
-try {
-  const currentHod = await User.findOne({ role: "HOD", department: ticket.department, isActive: true, accountActivated: true, isDeleted: { $ne: true } }).select("_id");
-  if (currentHod) {
-    await sendPushToUsers(
-      [currentHod._id],
-      buildResolutionSubmittedPayload({
-        complaintId: ticket._id.toString(),
-        roomNumber:
-          ticket.location?.roomNumber ||
-          ticket.location?.roomName ||
-          ticket.location?.area ||
-          "N/A",
-        category:
-          ticket.category ||
-          ticket.title ||
-          "Maintenance",
-      })
-    );
-  }
-} catch (pushError) {
-  console.error(
-    "[PushService] Resolution submission notification error:",
-    pushError.message
-  );
-}
+      notifyTicketAction("repairSubmitted", ticket, user._id);
+
       emitTicketUpdate(
         req,
         "resolutionSubmitted",
@@ -2563,35 +2488,10 @@ exports.confirmComplaint = async (
 
     await ticket.save();
 
-emitTicketUpdate(req, "resolutionVerified", ticket, null, "Resolution Submitted");
+    emitTicketUpdate(req, "resolutionVerified", ticket, null, "Resolution Submitted");
+    notifyTicketAction("approved", ticket, user._id);
 
-// Notify the assigned technician that the HOD approved the resolution.
-try {
-  if (ticket.assignedTechnician) {
-    await sendPushToUsers(
-      [ticket.assignedTechnician],
-      buildResolutionApprovedPayload({
-        complaintId: ticket._id.toString(),
-        roomNumber:
-          ticket.location?.roomNumber ||
-          ticket.location?.roomName ||
-          ticket.location?.area ||
-          "N/A",
-        category:
-          ticket.category ||
-          ticket.title ||
-          "Maintenance",
-      })
-    );
-  }
-} catch (pushError) {
-  console.error(
-    "[PushService] Resolution approval notification error:",
-    pushError.message
-  );
-}
-
-return res.json(presentTicket(req, ticket));
+    return res.json(presentTicket(req, ticket));
   } catch (err) {
     console.error(
       "HOD VERIFY RESOLUTION ERROR:",
@@ -2734,6 +2634,7 @@ exports.rejectComplaint = async (
     );
 
     await ticket.save();
+    notifyTicketAction("rejected", ticket, user._id);
 
     emitTicketUpdate(
       req,
@@ -2812,6 +2713,7 @@ exports.forceClose =
       );
 
       await ticket.save();
+      notifyTicketAction("closed", ticket, user._id);
 
       emitTicketUpdate(
         req,
@@ -2950,6 +2852,7 @@ ticket.etaEscalatedAt = null;
       );
 
       await ticket.save();
+      notifyTicketAction("reopened", ticket, user._id);
 
       emitTicketUpdate(
         req,
@@ -3507,6 +3410,7 @@ exports.hodVerifyComplaint = async (
     );
 
     await ticket.save();
+    notifyTicketAction("forwarded", ticket, user._id);
 
     emitTicketUpdate(
       req,

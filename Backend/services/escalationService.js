@@ -364,6 +364,10 @@ await emitTicketEvent(io, "ticketEscalated", ticket);
 const pushPayload = {
   title: "⚠️ KAIZEN: Assignment Delay",
   body: message,
+  androidText: {
+    title: "Complaint awaiting assignment",
+    body: "Open the complaint to review the assignment delay.",
+  },
   data: {
     url: `/admin/complaints/${ticket._id}`,
     ticketId: String(ticket._id),
@@ -478,6 +482,10 @@ await emitTicketEvent(io, "ticketEscalated", ticket);
 const pushPayload = {
   title: "🚨 KAIZEN: ETA Exceeded",
   body: message,
+  androidText: {
+    title: "Repair is overdue",
+    body: "The expected completion time has passed. Open the complaint for details.",
+  },
   data: {
     url: `/admin/complaints/${ticket._id}`,
     ticketId: String(ticket._id),

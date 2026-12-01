@@ -33,6 +33,11 @@ public final class KaizenMessagingService extends FirebaseMessagingService {
         return channel == null || channel.getImportance() != NotificationManager.IMPORTANCE_NONE;
     }
 
+    private Notification.Builder newAlert() {
+        return Build.VERSION.SDK_INT >= 26
+                ? new Notification.Builder(this, CHANNEL) : new Notification.Builder(this);
+    }
+
     @Override
     public void onMessageReceived(RemoteMessage message) {
         String binding = message.getData().get("binding");
@@ -46,11 +51,26 @@ public final class KaizenMessagingService extends FirebaseMessagingService {
         Uri target = Uri.parse(getString(R.string.kaizen_launch_url)).buildUpon().path(path).build();
         Intent open = new Intent(Intent.ACTION_VIEW, target, this, KaizenLauncherActivity.class);
         PendingIntent tap = PendingIntent.getActivity(this, 0, open, PendingIntent.FLAG_IMMUTABLE);
-        Notification.Builder alert = Build.VERSION.SDK_INT >= 26
-                ? new Notification.Builder(this, CHANNEL) : new Notification.Builder(this);
-        alert.setSmallIcon(R.drawable.kaizen_alert_icon)
-                .setContentTitle(getString(R.string.kaizen_alert_title))
-                .setContentText(getString(R.string.kaizen_alert_body))
+        String genericTitle = getString(R.string.kaizen_alert_title);
+        String genericBody = getString(R.string.kaizen_alert_body);
+        String title = message.getData().get("title");
+        String body = message.getData().get("body");
+        if (title == null || title.trim().isEmpty() || title.length() > 80 ||
+                body == null || body.trim().isEmpty() || body.length() > 160) {
+            title = genericTitle;
+            body = genericBody;
+        }
+        Notification publicAlert = newAlert()
+                .setSmallIcon(R.drawable.kaizen_alert_icon)
+                .setContentTitle(genericTitle)
+                .setContentText(genericBody)
+                .build();
+        Notification.Builder alert = newAlert()
+                .setSmallIcon(R.drawable.kaizen_alert_icon)
+                .setContentTitle(title)
+                .setContentText(body)
+                .setStyle(new Notification.BigTextStyle().bigText(body))
+                .setPublicVersion(publicAlert)
                 .setVisibility(Notification.VISIBILITY_PRIVATE)
                 .setAutoCancel(true)
                 .setContentIntent(tap)

@@ -7,6 +7,10 @@ const ticketRoutes = {
 };
 const homeRoutes = { HOD: "/hod", Admin: "/admin", ManagementAdmin: "/management", Technician: "/technician" };
 
+function ticketPushPath(role, ticketId) {
+  return ticketRoutes[role] && ticketId ? ticketRoutes[role] + ticketId : homeRoutes[role] || "/login";
+}
+
 function androidPushAvailable() {
   return /^[a-z][a-z0-9-]{4,28}[a-z0-9]$/.test(process.env.KAIZEN_FCM_PROJECT_ID || "") &&
     Boolean(process.env.GOOGLE_APPLICATION_CREDENTIALS);
@@ -17,10 +21,12 @@ async function sendAndroidPush(subscription, payload) {
   const project = process.env.KAIZEN_FCM_PROJECT_ID;
   auth ||= new GoogleAuth({ scopes: ["https://www.googleapis.com/auth/firebase.messaging"] });
   const ticketId = payload.data?.url?.match(/\/([a-f0-9]{24})$/i)?.[1];
-  const route = ticketRoutes[subscription.role];
-  const path = route && ticketId ? route + ticketId : homeRoutes[subscription.role] || "/login";
+  const path = ticketPushPath(subscription.role, ticketId);
   const lifetime = Math.min(3600, Math.floor((subscription.sessionExpiresAt - Date.now()) / 1000));
   if (lifetime <= 0) return "expired";
+  const { title, body } = payload.androidText || {};
+  const data = { binding: subscription.endpoint.slice("android:".length), path };
+  if (title && body) Object.assign(data, { title, body });
 
   try {
     await auth.request({
@@ -31,7 +37,7 @@ async function sendAndroidPush(subscription, payload) {
       data: { message: {
         token: subscription.androidToken,
         android: { priority: "HIGH", ttl: `${lifetime}s` },
-        data: { binding: subscription.endpoint.slice("android:".length), path },
+        data,
       } },
     });
     return "sent";
@@ -43,4 +49,4 @@ async function sendAndroidPush(subscription, payload) {
   }
 }
 
-module.exports = { androidPushAvailable, sendAndroidPush };
+module.exports = { androidPushAvailable, sendAndroidPush, ticketPushPath };
