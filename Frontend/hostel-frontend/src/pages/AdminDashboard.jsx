@@ -1,5 +1,5 @@
 import { signOut } from "../services/sessionActions";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useState, useTransition } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
 import PushNotificationControl from "../components/PushNotificationControl";
 import { motion, AnimatePresence, useReducedMotion } from "framer-motion";
@@ -32,6 +32,7 @@ import {
 } from "lucide-react";
 
 import api from "../services/api";
+import { preloadAdminPage } from "../services/adminPageLoaders";
 import { getSocket } from "../services/socket";
 import BrandBar from "../components/BrandBar";
 import KaizenMark from "../components/KaizenMark";
@@ -289,6 +290,24 @@ export default function AdminDashboard() {
 
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [mobileSearchOpen, setMobileSearchOpen] = useState(false);
+  const [openingPage, startNavigation] = useTransition();
+
+  const openPage = (path) => {
+    setMobileMenuOpen(false);
+    if (path === location.pathname) return;
+    startNavigation(() => navigate(path));
+  };
+
+  const ticketsVisible = adminAccess?.isInitialAdmin === true ||
+    adminAccess?.permissions?.includes("tickets.view") === true;
+  useEffect(() => {
+    if (loading || accessLoading || !adminAccess || !window.requestIdleCallback) return;
+    const idle = window.requestIdleCallback(() => {
+      preloadAdminPage("/admin/settings");
+      if (ticketsVisible) preloadAdminPage("/admin/complaints");
+    });
+    return () => window.cancelIdleCallback(idle);
+  }, [accessLoading, adminAccess, loading, ticketsVisible]);
 
   const adminName = sessionStorage.getItem("name") || "Administrator";
 
@@ -817,10 +836,9 @@ export default function AdminDashboard() {
               <button
                 key={item.label}
                 type="button"
-                onClick={() => {
-                  setMobileMenuOpen(false);
-                  navigate(item.path);
-                }}
+                onPointerEnter={() => preloadAdminPage(item.path)}
+                onFocus={() => preloadAdminPage(item.path)}
+                onClick={() => openPage(item.path)}
                 className={`flex h-11 w-full cursor-pointer items-center gap-3 rounded-2xl px-3 text-left text-[13.5px] font-bold transition ${
                   item.active
                     ? "bg-teal-50 text-teal-700"
@@ -922,7 +940,9 @@ export default function AdminDashboard() {
       <button
         key={item.label}
         type="button"
-        onClick={() => navigate(item.path)}
+        onPointerEnter={() => preloadAdminPage(item.path)}
+        onFocus={() => preloadAdminPage(item.path)}
+        onClick={() => openPage(item.path)}
         className="relative flex cursor-pointer flex-col items-center gap-1 py-0.5 active:scale-95"
       >
         <span
@@ -960,6 +980,11 @@ export default function AdminDashboard() {
         fontFamily: "'DM Sans', ui-sans-serif, system-ui, sans-serif",
       }}
     >
+      {openingPage && (
+        <div role="status" className="pointer-events-none fixed left-1/2 top-[calc(env(safe-area-inset-top)+0.5rem)] z-[80] -translate-x-1/2 rounded-full bg-teal-950 px-3 py-1.5 text-xs font-bold text-white shadow-md">
+          Opening page…
+        </div>
+      )}
       <style>{`
         .adm-ns{scrollbar-width:none;-ms-overflow-style:none}.adm-ns::-webkit-scrollbar{display:none}
         @keyframes admBlink{0%,100%{opacity:1}50%{opacity:.5}}
@@ -1090,7 +1115,7 @@ export default function AdminDashboard() {
                     type="button"
                     onClick={() => {
                       setEscalationAlert(null);
-                      navigate("/admin/complaints");
+                      openPage("/admin/complaints");
                     }}
                     className="inline-flex h-10 cursor-pointer items-center justify-center gap-1.5 rounded-full bg-red-700 px-4 text-xs font-bold text-white shadow-md shadow-red-700/30 transition hover:bg-red-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red-400"
                   >
@@ -1457,7 +1482,7 @@ export default function AdminDashboard() {
                   action={
                     <button
                       type="button"
-                      onClick={() => navigate("/admin/complaints")}
+                      onClick={() => openPage("/admin/complaints")}
                       className="flex h-8 cursor-pointer items-center gap-1 rounded-full px-3 text-xs font-bold text-teal-700 transition hover:bg-teal-50"
                     >
                       View all
@@ -1613,7 +1638,9 @@ export default function AdminDashboard() {
                           animate={{ opacity: 1, y: 0 }}
                           transition={{ delay: Math.min(index, 8) * 0.03 }}
                           whileTap={{ scale: 0.985 }}
-                          onClick={() => navigate(`/admin/complaints/${ticket._id}`)}
+                          onPointerEnter={() => preloadAdminPage(`/admin/complaints/${ticket._id}`)}
+                          onFocus={() => preloadAdminPage(`/admin/complaints/${ticket._id}`)}
+                          onClick={() => openPage(`/admin/complaints/${ticket._id}`)}
                           className={`group relative flex w-full min-w-0 cursor-pointer flex-col overflow-hidden rounded-[18px] p-3.5 pl-4 text-left shadow-sm transition hover:-translate-y-0.5 hover:border-teal-300 hover:shadow-[0_14px_30px_-14px_rgba(13,148,136,0.6)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-500 ${
                             tone ? tone.card : DEFAULT_TICKET_CARD
                           } ${freshIds[ticket._id] ? "adm-fresh" : ""}`}
@@ -1677,7 +1704,7 @@ export default function AdminDashboard() {
               {!loading && filteredTickets.length > 8 && (
                 <button
                   type="button"
-                  onClick={() => navigate("/admin/complaints")}
+                  onClick={() => openPage("/admin/complaints")}
                   className="flex h-11 w-full cursor-pointer items-center justify-center gap-1.5 border-t border-teal-100/70 bg-teal-50 text-xs font-bold text-teal-700 transition hover:bg-teal-100"
                 >
                   View all {filteredTickets.length} tickets
@@ -1720,7 +1747,9 @@ export default function AdminDashboard() {
                         <button
                           key={ticket._id}
                           type="button"
-                          onClick={() => navigate(`/admin/complaints/${ticket._id}`)}
+                          onPointerEnter={() => preloadAdminPage(`/admin/complaints/${ticket._id}`)}
+                          onFocus={() => preloadAdminPage(`/admin/complaints/${ticket._id}`)}
+                          onClick={() => openPage(`/admin/complaints/${ticket._id}`)}
                           className={`group flex w-full cursor-pointer items-center gap-2.5 rounded-2xl border border-slate-200 bg-white px-3 py-2.5 text-left transition hover:border-teal-300 hover:bg-teal-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-500 ${
                             freshIds[ticket._id] ? "adm-fresh" : ""
                           }`}
@@ -1767,7 +1796,9 @@ export default function AdminDashboard() {
                         <button
                           key={op.label}
                           type="button"
-                          onClick={() => navigate(op.path)}
+                          onPointerEnter={() => preloadAdminPage(op.path)}
+                          onFocus={() => preloadAdminPage(op.path)}
+                          onClick={() => openPage(op.path)}
                           title={op.sub}
                           className={`flex cursor-pointer flex-col items-center gap-1.5 rounded-2xl p-2.5 text-center transition hover:-translate-y-0.5 hover:shadow-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-500 ${op.tone}`}
                         >

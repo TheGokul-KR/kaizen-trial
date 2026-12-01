@@ -10,10 +10,11 @@ import DashboardEntry from "./components/DashboardEntry";
 import api from "./services/api";
 import { clearSession, storeSessionProfile } from "./utils/clearSession";
 import { syncAndroidPush } from "./services/androidPush";
+import { adminPageLoaders } from "./services/adminPageLoaders";
 import { ToastContainer } from "react-toastify";
 
 // Lazy-load pages so they are downloaded when needed
-const Settings = lazy(() => import("./pages/Settings"));
+const Settings = lazy(adminPageLoaders["/admin/settings"]);
 const Login = lazy(() => import("./pages/Login"));
 const ForgotPassword = lazy(() => import("./pages/ForgotPassword"));
 const ResetPassword = lazy(() => import("./pages/ResetPassword"));
@@ -21,13 +22,13 @@ const WelcomePage = lazy(() => import("./pages/WelcomePage"));
 
 const AdminDashboard = lazy(() => import("./pages/AdminDashboard"));
 const AdminActivateAccount = lazy(() => import("./pages/AdminActivateAccount"));
-const AdminAdministratorRegistry = lazy(() => import("./pages/AdminAdministratorRegistry"));
+const AdminAdministratorRegistry = lazy(adminPageLoaders["/admin/administrators"]);
 const AdminAdministratorForm = lazy(() => import("./pages/AdminAdministratorForm"));
 const AdminAdministratorAccess = lazy(() => import("./pages/AdminAdministratorAccess"));
-const AdminComplaints = lazy(() => import("./pages/AdminComplaints"));
-const AdminComplaintDetail = lazy(() => import("./pages/AdminComplaintDetail"));
-const AdminManageTechnicians = lazy(() => import("./pages/AdminManageTechnicians"));
-const AdminHODs = lazy(() => import("./pages/AdminHODs.jsx"));
+const AdminComplaints = lazy(adminPageLoaders["/admin/complaints"]);
+const AdminComplaintDetail = lazy(adminPageLoaders["/admin/complaints/:id"]);
+const AdminManageTechnicians = lazy(adminPageLoaders["/admin/technicians"]);
+const AdminHODs = lazy(adminPageLoaders["/admin/hods"]);
 const ManagementDashboard = lazy(() => import("./pages/ManagementDashboard"));
 const ManagementAdminManagement = lazy(() => import("./pages/ManagementAdminManagement"));
 

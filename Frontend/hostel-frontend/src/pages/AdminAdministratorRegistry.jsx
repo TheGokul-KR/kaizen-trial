@@ -92,8 +92,13 @@ export default function AdminAdministratorRegistry() {
     setError("");
 
     try {
-      // Verify the signed-in administrator before loading the registry.
-      const accessResponse = await api.get("/admin/my-access");
+      // The administrators endpoint checks its own permissions.
+      const [accessResult, listResult] = await Promise.allSettled([
+        api.get("/admin/my-access"),
+        api.get("/admin/administrators"),
+      ]);
+      if (accessResult.status === "rejected") throw accessResult.reason;
+      const accessResponse = accessResult.value;
       const admin = accessResponse.data?.admin;
 
       if (!admin || !Array.isArray(admin.permissions)) {
@@ -113,7 +118,8 @@ export default function AdminAdministratorRegistry() {
         return;
       }
 
-      const response = await api.get("/admin/administrators");
+      if (listResult.status === "rejected") throw listResult.reason;
+      const response = listResult.value;
       const accounts = response.data?.administrators;
 
       if (!Array.isArray(accounts)) {
