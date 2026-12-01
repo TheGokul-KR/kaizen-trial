@@ -118,11 +118,11 @@ const getRoomLabel = (complaint) =>
 /* ── animations ── */
 const stagger = {
   hidden: { opacity: 0 },
-  visible: { opacity: 1, transition: { staggerChildren: 0.06, delayChildren: 0.03 } },
+  visible: { opacity: 1, transition: { duration: 0.16 } },
 };
 const slideUp = {
-  hidden: { y: 16, opacity: 0 },
-  visible: { y: 0, opacity: 1, transition: { duration: 0.42, ease: [0.16, 1, 0.3, 1] } },
+  hidden: { y: 5, opacity: 0 },
+  visible: { y: 0, opacity: 1, transition: { duration: 0.18, ease: "easeOut" } },
 };
 
 /* =========================================================
@@ -256,16 +256,9 @@ function TechnicianDashboard() {
     root.style.colorScheme = "light";
     root.style.backgroundColor = "#eef7f8";
 
-    const font = document.createElement("link");
-    font.rel = "stylesheet";
-    font.href =
-      "https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700;800&display=swap";
-    document.head.appendChild(font);
-
     return () => {
       root.style.colorScheme = prevScheme;
       root.style.backgroundColor = prevBg;
-      font.remove();
     };
   }, []);
 
@@ -929,7 +922,7 @@ function TechnicianDashboard() {
                     {!loading && (
                       <div className="mt-2 grid grid-cols-1 gap-3 md:grid-cols-2 lg:grid-cols-1 xl:grid-cols-2">
                         <AnimatePresence mode="popLayout">
-                          {filtered.map((c, idx) => {
+                          {filtered.map((c) => {
                             const displaced = isDisplaced(c);
                             const pConfig = priorityConfig[c.priority] || priorityConfig.Low;
                             const sConfig = statusConfig[c.status] || {
@@ -946,14 +939,7 @@ function TechnicianDashboard() {
                               .join(" · ");
 
                             return (
-                              <motion.div
-                                key={c._id}
-                                layout
-                                initial={{ opacity: 0, y: 12 }}
-                                animate={{ opacity: 1, y: 0 }}
-                                exit={{ opacity: 0, scale: 0.97 }}
-                                transition={{ delay: Math.min(idx, 8) * 0.03, duration: 0.3 }}
-                              >
+                              <div key={c._id}>
                                 <button
                                   type="button"
                                   onClick={() => navigate(`/technician/complaint/${c._id}`)}
@@ -1076,7 +1062,7 @@ function TechnicianDashboard() {
 
                                   <JobTrack status={c.status} />
                                 </button>
-                              </motion.div>
+                              </div>
                             );
                           })}
                         </AnimatePresence>
@@ -1236,8 +1222,8 @@ function TechnicianDashboard() {
                   <Icon size={18} />
                 </span>
                 <span
-                  className={`text-[10px] font-bold ${
-                    active ? "text-teal-700" : "text-slate-400"
+                  className={`text-xs font-bold ${
+                    active ? "text-teal-700" : "text-slate-600"
                   }`}
                 >
                   {label}

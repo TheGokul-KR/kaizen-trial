@@ -157,7 +157,7 @@ export default function HODDashboard() {
   const hodName = sessionStorage.getItem("name") || "HOD";
   const department = (sessionStorage.getItem("department") || "").toUpperCase();
 
-  /* Lock this page to light mode and load the page font. Restored on unmount. */
+  /* Lock this page to light mode. Restored on unmount. */
   useEffect(() => {
     const root = document.documentElement;
     const prevScheme = root.style.colorScheme;
@@ -175,18 +175,11 @@ export default function HODDashboard() {
     }
     meta.setAttribute("content", "only light");
 
-    const font = document.createElement("link");
-    font.rel = "stylesheet";
-    font.href =
-      "https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700;800&display=swap";
-    document.head.appendChild(font);
-
     return () => {
       root.style.colorScheme = prevScheme;
       root.style.backgroundColor = prevBg;
       if (created) meta.remove();
       else meta.setAttribute("content", prevContent || "light dark");
-      font.remove();
     };
   }, []);
 
@@ -347,8 +340,8 @@ export default function HODDashboard() {
   };
 
   const focusSearch = () => {
-    searchRef.current?.scrollIntoView({ behavior: "smooth", block: "center" });
-    setTimeout(() => searchRef.current?.focus(), 350);
+    searchRef.current?.focus({ preventScroll: true });
+    searchRef.current?.scrollIntoView({ behavior: reduce ? "instant" : "smooth", block: "center" });
   };
 
   const kpis = [
@@ -630,7 +623,7 @@ export default function HODDashboard() {
           </div>
         ) : (
           <div className="grid gap-3 lg:grid-cols-2">
-            {filteredTickets.map((ticket, index) => {
+            {filteredTickets.map((ticket) => {
               const location = [
                 ticket.location?.floor,
                 ticket.location?.area,
@@ -645,9 +638,6 @@ export default function HODDashboard() {
               return (
                 <motion.div
                   key={ticket._id}
-                  initial={reduce ? false : { opacity: 0, y: 8 }}
-                  animate={{ opacity: 1, y: 0 }}
-                  transition={{ delay: Math.min(index, 8) * 0.03 }}
                   whileTap={{ scale: 0.985 }}
                 >
                   <Link
@@ -734,7 +724,7 @@ export default function HODDashboard() {
             <span className="flex h-8 w-10 items-center justify-center rounded-xl bg-[#efe8ff] text-[#7438f0]">
               <Home size={18} />
             </span>
-            <span className="text-[10px] font-semibold text-[#7438f0]">Home</span>
+            <span className="text-xs font-semibold text-[#7438f0]">Home</span>
           </button>
 
           <button
@@ -745,7 +735,7 @@ export default function HODDashboard() {
             <span className="flex h-8 w-10 items-center justify-center rounded-xl text-[#a9a8bd]">
               <Search size={18} />
             </span>
-            <span className="text-[10px] font-semibold text-[#a9a8bd]">Search</span>
+            <span className="text-xs font-semibold text-slate-600">Search</span>
           </button>
 
           <div className="relative flex justify-center">
@@ -770,7 +760,7 @@ export default function HODDashboard() {
             <span className="flex h-8 w-10 items-center justify-center rounded-xl text-[#a9a8bd]">
               <RefreshCw size={18} className={refreshing ? "animate-spin" : ""} />
             </span>
-            <span className="text-[10px] font-semibold text-[#a9a8bd]">Refresh</span>
+            <span className="text-xs font-semibold text-slate-600">Refresh</span>
           </button>
 
           <button
@@ -781,7 +771,7 @@ export default function HODDashboard() {
             <span className="flex h-8 w-10 items-center justify-center rounded-xl text-[#a9a8bd]">
               <LogOut size={18} />
             </span>
-            <span className="text-[10px] font-semibold text-[#a9a8bd]">Sign out</span>
+            <span className="text-xs font-semibold text-slate-600">Sign out</span>
           </button>
         </div>
       </nav>

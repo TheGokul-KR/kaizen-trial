@@ -204,7 +204,7 @@ export default function AdminHODs() {
   const [canManageHODs, setCanManageHODs] = useState(false);
   const [actionLoading, setActionLoading] = useState(false);
 
-  /* Presentation only: light color-scheme + page font. Restored on unmount. */
+  /* Presentation only: light color scheme. Restored on unmount. */
   useEffect(() => {
     const root = document.documentElement;
     const prevScheme = root.style.colorScheme;
@@ -212,16 +212,9 @@ export default function AdminHODs() {
     root.style.colorScheme = "light";
     root.style.backgroundColor = "#e6f7f5";
 
-    const font = document.createElement("link");
-    font.rel = "stylesheet";
-    font.href =
-      "https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700;800&display=swap";
-    document.head.appendChild(font);
-
     return () => {
       root.style.colorScheme = prevScheme;
       root.style.backgroundColor = prevBg;
-      font.remove();
     };
   }, []);
 

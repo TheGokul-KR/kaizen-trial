@@ -17,11 +17,11 @@ import {
 /* ── animation presets ── */
 const stagger = {
   hidden: { opacity: 0 },
-  visible: { opacity: 1, transition: { staggerChildren: 0.07, delayChildren: 0.05 } },
+  visible: { opacity: 1, transition: { duration: 0.16 } },
 };
 const fadeUp = {
-  hidden: { y: 20, opacity: 0 },
-  visible: { y: 0, opacity: 1, transition: { duration: 0.5, ease: [0.16, 1, 0.3, 1] } },
+  hidden: { y: 5, opacity: 0 },
+  visible: { y: 0, opacity: 1, transition: { duration: 0.18, ease: "easeOut" } },
 };
 
 /* Presentation only: colours tuned for the light theme */
@@ -29,6 +29,9 @@ const STATUS_CFG = {
   Pending: { color: "#b45309", bg: "#fef3c7", dot: "#f59e0b" },
   "In Progress": { color: "#0369a1", bg: "#e0f2fe", dot: "#0ea5e9" },
 };
+const activeStatuses = ["Pending", "Assigned", "Accepted", "In Progress", "Resolution Rejected"];
+const getRoom = ticket => ticket.location?.roomNumber || ticket.location?.roomName ||
+  ticket.location?.area || ticket.roomNumber || "–";
 
 /* Presentation only: stable pseudo-random angle for a blip on the scope */
 const hashId = (value) => {
@@ -42,20 +45,22 @@ const hashId = (value) => {
 
 /* Presentation only: smooth number count-up */
 function Count({ value }) {
+  const reduce = useReducedMotion();
   const [shown, setShown] = useState(0);
   const previous = useRef(0);
 
   useEffect(() => {
+    if (reduce) return;
     const controls = animate(previous.current, value, {
-      duration: 0.9,
+      duration: 0.25,
       ease: "easeOut",
       onUpdate: (v) => setShown(Math.round(v)),
     });
     previous.current = value;
     return () => controls.stop();
-  }, [value]);
+  }, [value, reduce]);
 
-  return <>{String(shown).padStart(2, "0")}</>;
+  return <>{String(reduce ? value : shown).padStart(2, "0")}</>;
 }
 
 function TechnicianRadar() {
@@ -71,20 +76,31 @@ function TechnicianRadar() {
   }, [navigate]);
 
   useEffect(() => {
-    const fetch = async () => {
+    const request = new AbortController();
+    let loading = false;
+    const refresh = async () => {
+      if (loading || document.hidden) return;
+      loading = true;
       try {
-        const res = await api.get("/complaints/technician");
-        setComplaints(Array.isArray(res.data) ? res.data : []);
+        const res = await api.get("/complaints/technician", { signal: request.signal });
+        if (!request.signal.aborted) setComplaints(Array.isArray(res.data) ? res.data : []);
       } catch {
-        setComplaints([]);
+        // Keep the last successful list during a temporary connection failure.
+      } finally {
+        loading = false;
       }
     };
-    fetch();
-    const dataInterval = setInterval(fetch, 5000);
-    const tickInterval = setInterval(() => setTick((t) => t + 1), 5000);
+    void refresh();
+    const interval = setInterval(() => {
+      if (document.hidden) return;
+      setTick(value => value + 1);
+      void refresh();
+    }, 5000);
+    document.addEventListener("visibilitychange", refresh);
     return () => {
-      clearInterval(dataInterval);
-      clearInterval(tickInterval);
+      request.abort();
+      clearInterval(interval);
+      document.removeEventListener("visibilitychange", refresh);
     };
   }, []);
 
@@ -92,27 +108,25 @@ function TechnicianRadar() {
 
   const metrics = useMemo(() => {
     const active = complaints.filter((c) =>
-      ["Pending", "In Progress"].includes(c.status)
+      activeStatuses.includes(c.status)
     ).length;
 
     const highPriority = complaints.filter(
       (c) =>
         c.priority?.toLowerCase() === "high" &&
-        ["Pending", "In Progress"].includes(c.status)
+        activeStatuses.includes(c.status)
     ).length;
 
     const aging24 = complaints.filter((c) => {
-      if (!["Pending", "In Progress"].includes(c.status)) return false;
+      if (!activeStatuses.includes(c.status)) return false;
       return now - new Date(c.createdAt).getTime() > 86400000;
     }).length;
 
     const resolvedToday = complaints.filter((c) => {
-      if (!c.statusHistory?.length) return false;
-      const last = c.statusHistory[c.statusHistory.length - 1];
-      return (
-        last.status === "Resolved" &&
-        new Date(last.changedAt).toDateString() === new Date().toDateString()
-      );
+      if (!["Completed", "Closed", "Resolved"].includes(c.status)) return false;
+      const completedAt = c.completedAt || c.closedAt ||
+        c.statusHistory?.findLast(entry => entry.status === "Resolved")?.changedAt;
+      return Boolean(completedAt) && new Date(completedAt).toDateString() === new Date(now).toDateString();
     }).length;
 
     return { total: complaints.length, active, highPriority, aging24, resolvedToday };
@@ -121,7 +135,7 @@ function TechnicianRadar() {
   const activeComplaints = useMemo(
     () =>
       complaints
-        .filter((c) => ["Pending", "In Progress"].includes(c.status))
+        .filter((c) => activeStatuses.includes(c.status))
         .sort((a, b) => new Date(a.createdAt) - new Date(b.createdAt)),
     [complaints]
   );
@@ -143,7 +157,7 @@ function TechnicianRadar() {
     const radius = 16 + Math.min(Math.max(ageHours, 0) / 72, 1) * 30; // % of the scope width
     return {
       id: c._id,
-      room: c.roomNumber,
+      room: getRoom(c),
       level,
       x: 50 + Math.cos(angle) * radius,
       y: 50 + Math.sin(angle) * radius,
@@ -402,7 +416,7 @@ function TechnicianRadar() {
 
               {/* rows */}
               <AnimatePresence>
-                {activeComplaints.map((c, idx) => {
+                {activeComplaints.map((c) => {
                   const ageHours = (now - new Date(c.createdAt).getTime()) / 36e5;
                   const ageDisplay =
                     ageHours >= 24
@@ -432,17 +446,13 @@ function TechnicianRadar() {
                     : "bg-slate-100 text-slate-500";
 
                   return (
-                    <motion.div
+                    <button
+                      type="button"
                       key={c._id}
-                      layout
-                      initial={{ opacity: 0, x: -16 }}
-                      animate={{ opacity: 1, x: 0 }}
-                      exit={{ opacity: 0, scale: 0.97 }}
-                      transition={{ delay: Math.min(idx, 10) * 0.04, duration: 0.35 }}
                       onMouseEnter={() => setHoverId(c._id)}
                       onMouseLeave={() => setHoverId(null)}
                       onClick={() => navigate(`/technician/complaint/${c._id}`)}
-                      className={`group relative flex cursor-pointer flex-wrap items-center justify-between gap-3 overflow-hidden rounded-2xl border p-3.5 pl-5 transition duration-200 hover:-translate-y-0.5 hover:border-teal-300 hover:shadow-[0_14px_28px_-18px_rgba(14,143,154,0.7)] ${rowTone} ${
+                      className={`group relative flex w-full cursor-pointer flex-wrap items-center justify-between gap-3 overflow-hidden rounded-2xl border p-3.5 pl-5 text-left transition duration-150 hover:-translate-y-0.5 hover:border-teal-300 hover:shadow-[0_14px_28px_-18px_rgba(14,143,154,0.7)] ${rowTone} ${
                         hot ? "ring-2 ring-teal-400/60" : ""
                       }`}
                     >
@@ -457,7 +467,7 @@ function TechnicianRadar() {
                         >
                           <span className="text-[8px] font-bold opacity-60">ROOM</span>
                           <span className="text-[16px] font-extrabold leading-none tabular-nums">
-                            {c.roomNumber}
+                            {getRoom(c)}
                           </span>
                         </div>
 
@@ -514,7 +524,7 @@ function TechnicianRadar() {
                           className="text-slate-300 transition group-hover:translate-x-1 group-hover:text-teal-500"
                         />
                       </div>
-                    </motion.div>
+                    </button>
                   );
                 })}
               </AnimatePresence>

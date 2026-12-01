@@ -217,7 +217,7 @@ export default function HODTicketDetail() {
 
   const [selectedMedia, setSelectedMedia] = useState(null);
 
-  /* Lock this page to light mode and load the page font. Restored on unmount. */
+  /* Lock this page to light mode. Restored on unmount. */
   useEffect(() => {
     const root = document.documentElement;
     const prevScheme = root.style.colorScheme;
@@ -235,18 +235,11 @@ export default function HODTicketDetail() {
     }
     meta.setAttribute("content", "only light");
 
-    const font = document.createElement("link");
-    font.rel = "stylesheet";
-    font.href =
-      "https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700;800&display=swap";
-    document.head.appendChild(font);
-
     return () => {
       root.style.colorScheme = prevScheme;
       root.style.backgroundColor = prevBg;
       if (created) meta.remove();
       else meta.setAttribute("content", prevContent || "light dark");
-      font.remove();
     };
   }, []);
 

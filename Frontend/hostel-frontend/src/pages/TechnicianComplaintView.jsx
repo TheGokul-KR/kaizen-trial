@@ -28,7 +28,6 @@ import {
   Zap,
   X,
   XCircle,
-  AlertTriangle,
 } from "lucide-react";
 import api from "../services/api";
 import { apiBaseUrl } from "../services/apiBase";
@@ -365,74 +364,39 @@ function TechnicianComplaintView() {
 
   const [preview, setPreview] = useState(null);
 
-  const [isAssignedToMe, setIsAssignedToMe] = useState(false);
-
-  const [assignmentChecking, setAssignmentChecking] = useState(true);
+  const [loadError, setLoadError] = useState("");
+  const ticketRequest = useRef(null);
+  // The ticket endpoint already verifies the signed-in technician’s assignment.
+  const isAssignedToMe = Boolean(complaint && String(complaint._id) === String(id));
 
   const fetchComplaint = async (showSpinner = false) => {
-    if (showSpinner) {
-      setRefreshing(true);
-    }
+    ticketRequest.current?.abort();
+    const request = new AbortController();
+    ticketRequest.current = request;
+    if (showSpinner) setRefreshing(true);
 
     try {
-      const response = await api.get(`/complaints/${id}`);
-
-      const ticket = response.data || null;
-
-      setComplaint(ticket);
-
-      if (ticket?.resolutionSummary) {
-        setSolutionSummary(ticket.resolutionSummary);
-      }
+      const { data: ticket } = await api.get("/complaints/" + id, { signal: request.signal });
+      if (request.signal.aborted) return;
+      setLoadError("");
+      setComplaint(ticket || null);
+      if (ticket?.resolutionSummary) setSolutionSummary(ticket.resolutionSummary);
     } catch (error) {
-      console.error("TECHNICIAN TICKET FETCH ERROR:", error);
-
-      try {
-        const response = await api.get("/complaints/technician");
-
-        const list = Array.isArray(response.data) ? response.data : [];
-
-        const ticket = list.find((item) => String(item._id) === String(id));
-
-        setComplaint(ticket || null);
-
-        if (ticket?.resolutionSummary) {
-          setSolutionSummary(ticket.resolutionSummary);
-        }
-      } catch (fallbackError) {
-        console.error("TECHNICIAN TICKET FALLBACK ERROR:", fallbackError);
-
-        setComplaint(null);
+      if (request.signal.aborted) return;
+      const unavailable = [403, 404].includes(error.response?.status);
+      setComplaint(null);
+      setLoadError(unavailable ? "" : "The ticket could not be loaded. Check your connection and try again.");
+    } finally {
+      if (!request.signal.aborted) {
+        setLoading(false);
+        setRefreshing(false);
       }
-    } finally {
-      setLoading(false);
-      setRefreshing(false);
-    }
-  };
-
-  const verifyAssignment = async () => {
-    setAssignmentChecking(true);
-
-    try {
-      const response = await api.get("/complaints/technician");
-
-      const list = Array.isArray(response.data) ? response.data : [];
-
-      const mine = list.some((ticket) => String(ticket._id) === String(id));
-
-      setIsAssignedToMe(mine);
-    } catch (error) {
-      console.error("ASSIGNMENT CHECK ERROR:", error);
-
-      setIsAssignedToMe(false);
-    } finally {
-      setAssignmentChecking(false);
     }
   };
 
   useEffect(() => {
-    fetchComplaint();
-    verifyAssignment();
+    void fetchComplaint();
+    return () => ticketRequest.current?.abort();
   }, [id]);
 
   const draftLoadedFor = useRef(null);
@@ -441,7 +405,6 @@ function TechnicianComplaintView() {
     if (
       !technicianDraftId ||
       loading ||
-      assignmentChecking ||
       !complaint ||
       String(complaint._id) !== String(id) ||
       !isAssignedToMe ||
@@ -480,7 +443,6 @@ function TechnicianComplaintView() {
     id,
     technicianDraftId,
     loading,
-    assignmentChecking,
     complaint,
     isAssignedToMe,
   ]);
@@ -495,23 +457,12 @@ function TechnicianComplaintView() {
     const handleUpdate = (data) => {
       if (String(data?._id || data?.id || "") === String(id)) {
         fetchComplaint();
-        verifyAssignment();
       }
     };
 
-    socket.on("complaintUpdated", handleUpdate);
-
-    socket.on("resolutionSubmitted", handleUpdate);
-
-    socket.on("resolutionVerified", handleUpdate);
-
-    return () => {
-      socket.off("complaintUpdated", handleUpdate);
-
-      socket.off("resolutionSubmitted", handleUpdate);
-
-      socket.off("resolutionVerified", handleUpdate);
-    };
+    const events = ["complaintUpdated", "ticketAssigned", "ticketReopened", "resolutionSubmitted", "resolutionVerified", "resolutionRejected"];
+    events.forEach(event => socket.on(event, handleUpdate));
+    return () => events.forEach(event => socket.off(event, handleUpdate));
   }, [id]);
 
   const statusConfig = STATUS_CFG[complaint?.status] || {
@@ -727,7 +678,6 @@ function TechnicianComplaintView() {
         }
       }
       await fetchComplaint(true);
-      await verifyAssignment();
     } catch (error) {
       console.error("TECHNICIAN ACTION ERROR:", error);
 
@@ -859,7 +809,7 @@ function TechnicianComplaintView() {
     "relative min-h-[100dvh] overflow-x-hidden bg-[#eaf4f6] text-slate-900 antialiased";
   const fontStyle = { fontFamily: "'DM Sans', ui-sans-serif, system-ui, sans-serif" };
 
-  if (loading) {
+  if (loading || (!complaint && refreshing)) {
     return (
       <div className={`${shell} flex items-center justify-center`} style={fontStyle}>
         <div className="flex flex-col items-center gap-4">
@@ -888,10 +838,11 @@ function TechnicianComplaintView() {
           className="w-full max-w-[430px] rounded-[28px] bg-white p-8 text-center shadow-xl ring-1 ring-slate-200"
         >
           <XCircle size={48} className="mx-auto mb-4 text-slate-300" />
-          <h2 className="text-[19px] font-extrabold">Ticket not found</h2>
+          <h2 className="text-[19px] font-extrabold">{loadError ? "Unable to load ticket" : "Ticket unavailable"}</h2>
           <p className="mt-2 text-[13px] leading-relaxed text-slate-500">
-            The ticket may have been removed or is no longer available.
+            {loadError || "This ticket may have been removed or reassigned."}
           </p>
+          {loadError && <button type="button" onClick={() => fetchComplaint(true)} className="mt-4 min-h-11 rounded-xl bg-teal-700 px-4 text-sm font-semibold text-white">Try again</button>}
           <button
             type="button"
             onClick={() => navigate("/technician")}
@@ -979,24 +930,6 @@ function TechnicianComplaintView() {
 
         <main className="relative mx-auto w-full max-w-[1080px] space-y-4 px-3 pb-24 pt-4 sm:px-5 sm:pt-5">
           {/* ══ ALERTS ══ */}
-          {!assignmentChecking && !isAssignedToMe && (
-            <motion.div
-              {...rise()}
-              className="flex items-start gap-3 rounded-2xl border border-red-200 bg-red-50 p-4"
-            >
-              <AlertTriangle size={18} className="mt-0.5 shrink-0 text-red-500" />
-              <div>
-                <p className="text-[12px] font-extrabold text-red-600">
-                  Not currently assigned to you
-                </p>
-                <p className="mt-1 text-[12px] leading-relaxed text-slate-600">
-                  This ticket is view-only. Administrative reassignment may have
-                  changed the assigned technician.
-                </p>
-              </div>
-            </motion.div>
-          )}
-
           {complaint.status === "Resolution Rejected" && (
             <motion.div
               {...rise()}
@@ -1231,17 +1164,6 @@ function TechnicianComplaintView() {
                   />
                 )}
 
-                {!isAssignedToMe &&
-                  ["Assigned", "Accepted", "In Progress", "Resolution Rejected"].includes(
-                    complaint.status
-                  ) && (
-                    <ActionPanel
-                      title="Assignment changed"
-                      description="This ticket is not currently assigned to your technician account. The available actions are therefore disabled."
-                      icon={<AlertTriangle size={19} />}
-                      color="#ef4444"
-                    />
-                  )}
               </motion.section>
 
               {resolutionWaitingForHod && (

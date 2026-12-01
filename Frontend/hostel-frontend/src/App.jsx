@@ -1,5 +1,6 @@
 import { lazy, Suspense, useEffect, useState } from "react";
-import { BrowserRouter, Routes, Route, Navigate } from "react-router-dom";
+import { BrowserRouter, Routes, Route, Navigate, useLocation } from "react-router-dom";
+import { MotionConfig } from "framer-motion";
 
 import "./pwa";
 import "./index.css";
@@ -10,11 +11,11 @@ import DashboardEntry from "./components/DashboardEntry";
 import api from "./services/api";
 import { clearSession, storeSessionProfile } from "./utils/clearSession";
 import { syncAndroidPush } from "./services/androidPush";
-import { adminPageLoaders } from "./services/adminPageLoaders";
+import { dashboardPageLoaders } from "./services/dashboardPageLoaders";
 import { ToastContainer } from "react-toastify";
 
 // Lazy-load pages so they are downloaded when needed
-const Settings = lazy(adminPageLoaders["/admin/settings"]);
+const Settings = lazy(dashboardPageLoaders["/settings"]);
 const Login = lazy(() => import("./pages/Login"));
 const ForgotPassword = lazy(() => import("./pages/ForgotPassword"));
 const ResetPassword = lazy(() => import("./pages/ResetPassword"));
@@ -22,27 +23,27 @@ const WelcomePage = lazy(() => import("./pages/WelcomePage"));
 
 const AdminDashboard = lazy(() => import("./pages/AdminDashboard"));
 const AdminActivateAccount = lazy(() => import("./pages/AdminActivateAccount"));
-const AdminAdministratorRegistry = lazy(adminPageLoaders["/admin/administrators"]);
+const AdminAdministratorRegistry = lazy(dashboardPageLoaders["/admin/administrators"]);
 const AdminAdministratorForm = lazy(() => import("./pages/AdminAdministratorForm"));
 const AdminAdministratorAccess = lazy(() => import("./pages/AdminAdministratorAccess"));
-const AdminComplaints = lazy(adminPageLoaders["/admin/complaints"]);
-const AdminComplaintDetail = lazy(adminPageLoaders["/admin/complaints/:id"]);
-const AdminManageTechnicians = lazy(adminPageLoaders["/admin/technicians"]);
-const AdminHODs = lazy(adminPageLoaders["/admin/hods"]);
+const AdminComplaints = lazy(dashboardPageLoaders["/admin/complaints"]);
+const AdminComplaintDetail = lazy(dashboardPageLoaders["/admin/complaints/:id"]);
+const AdminManageTechnicians = lazy(dashboardPageLoaders["/admin/technicians"]);
+const AdminHODs = lazy(dashboardPageLoaders["/admin/hods"]);
 const ManagementDashboard = lazy(() => import("./pages/ManagementDashboard"));
 const ManagementAdminManagement = lazy(() => import("./pages/ManagementAdminManagement"));
 
 const TechnicianDashboard = lazy(() => import("./pages/TechnicianDashboard"));
-const TechnicianComplaintView = lazy(() => import("./pages/TechnicianComplaintView"));
-const TechnicianRadar = lazy(() => import("./pages/TechnicianRadar"));
+const TechnicianComplaintView = lazy(dashboardPageLoaders["/technician/complaint/:id"]);
+const TechnicianRadar = lazy(dashboardPageLoaders["/technician/radar"]);
 const TechnicianActivateAccount = lazy(() => import("./pages/TechnicianActivateAccount"));
 const HODActivateAccount = lazy(() => import("./pages/HODActivateAccount"));
 
 const AdminCommunications = lazy(() => import("./pages/AdminCommunications"));
 
 const HODDashboard = lazy(() => import("./pages/HODDashboard"));
-const HODCreateTicket = lazy(() => import("./pages/HODCreateTicket"));
-const HODTicketDetail = lazy(() => import("./pages/HODTicketDetail"));
+const HODCreateTicket = lazy(dashboardPageLoaders["/hod/tickets/new"]);
+const HODTicketDetail = lazy(dashboardPageLoaders["/hod/tickets/:id"]);
 
 
 /* =========================================================
@@ -50,12 +51,31 @@ const HODTicketDetail = lazy(() => import("./pages/HODTicketDetail"));
 ========================================================= */
 
 const ProtectedRoute = ({ children, allowedRoles = [] }) => {
+  const { pathname } = useLocation();
   const role = sessionStorage.getItem("role")?.trim().toLowerCase();
   if (!role || (allowedRoles.length && !allowedRoles.includes(role))) {
     return <Navigate to="/login" replace />;
   }
 
-  return children;
+  const background = {
+    admin: "bg-[#e6f7f5] text-teal-900",
+    hod: "bg-[#f3f1f9] text-violet-900",
+    technician: "bg-[#eaf4f6] text-teal-900",
+    managementadmin: "bg-slate-50 text-slate-800",
+  }[role];
+
+  return (
+    <Suspense key={pathname} fallback={
+      <div role="status" className={`grid min-h-dvh place-items-center text-sm font-semibold ${background}`}>
+        <span className="inline-flex items-center gap-2.5 rounded-full bg-white px-4 py-2.5 shadow-sm">
+          <span aria-hidden="true" className="h-4 w-4 rounded-full border-2 border-current border-r-transparent motion-safe:animate-spin" />
+          Opening page…
+        </span>
+      </div>
+    }>
+      {children}
+    </Suspense>
+  );
 };
 const getHomeForSession = () => {
   const role = (sessionStorage.getItem("role") || "").trim().toLowerCase();
@@ -99,6 +119,7 @@ function App() {
 
   const loading = <BrandLoader />;
   return (
+    <MotionConfig reducedMotion="user">
     <BrowserRouter>
       <ToastContainer
         position="top-right"
@@ -417,6 +438,7 @@ function App() {
         </Routes>}
       </Suspense>
     </BrowserRouter>
+    </MotionConfig>
   );
 }
 

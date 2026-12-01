@@ -32,7 +32,7 @@ import {
 } from "lucide-react";
 
 import api from "../services/api";
-import { preloadAdminPage } from "../services/adminPageLoaders";
+import { preloadDashboardPage } from "../services/dashboardPageLoaders";
 import { getSocket } from "../services/socket";
 import BrandBar from "../components/BrandBar";
 import KaizenMark from "../components/KaizenMark";
@@ -303,15 +303,15 @@ export default function AdminDashboard() {
   useEffect(() => {
     if (loading || accessLoading || !adminAccess || !window.requestIdleCallback) return;
     const idle = window.requestIdleCallback(() => {
-      preloadAdminPage("/admin/settings");
-      if (ticketsVisible) preloadAdminPage("/admin/complaints");
+      preloadDashboardPage("/admin/settings");
+      if (ticketsVisible) preloadDashboardPage("/admin/complaints");
     });
     return () => window.cancelIdleCallback(idle);
   }, [accessLoading, adminAccess, loading, ticketsVisible]);
 
   const adminName = sessionStorage.getItem("name") || "Administrator";
 
-  /* Presentation only: light color-scheme + page font. Restored on unmount. */
+  /* Presentation only: light color scheme. Restored on unmount. */
   useEffect(() => {
     const root = document.documentElement;
     const prevScheme = root.style.colorScheme;
@@ -324,12 +324,6 @@ export default function AdminDashboard() {
     root.style.overflowX = "hidden";
     document.body.style.overflowX = "hidden";
 
-    const font = document.createElement("link");
-    font.rel = "stylesheet";
-    font.href =
-      "https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700;800&display=swap";
-    document.head.appendChild(font);
-
     return () => {
       root.style.colorScheme = prevScheme;
       root.style.backgroundColor = prevBg;
@@ -337,7 +331,6 @@ export default function AdminDashboard() {
       root.style.overflowX = prevOverflowHtml;
       document.body.style.overflowX = prevOverflowBody;
 
-      font.remove();
     };
   }, []);
 
@@ -836,8 +829,8 @@ export default function AdminDashboard() {
               <button
                 key={item.label}
                 type="button"
-                onPointerEnter={() => preloadAdminPage(item.path)}
-                onFocus={() => preloadAdminPage(item.path)}
+                onPointerEnter={() => preloadDashboardPage(item.path)}
+                onFocus={() => preloadDashboardPage(item.path)}
                 onClick={() => openPage(item.path)}
                 className={`flex h-11 w-full cursor-pointer items-center gap-3 rounded-2xl px-3 text-left text-[13.5px] font-bold transition ${
                   item.active
@@ -940,8 +933,8 @@ export default function AdminDashboard() {
       <button
         key={item.label}
         type="button"
-        onPointerEnter={() => preloadAdminPage(item.path)}
-        onFocus={() => preloadAdminPage(item.path)}
+        onPointerEnter={() => preloadDashboardPage(item.path)}
+        onFocus={() => preloadDashboardPage(item.path)}
         onClick={() => openPage(item.path)}
         className="relative flex cursor-pointer flex-col items-center gap-1 py-0.5 active:scale-95"
       >
@@ -952,7 +945,7 @@ export default function AdminDashboard() {
         >
           <Icon size={18} />
         </span>
-        <span className={`text-[10px] font-bold ${item.active ? "text-teal-700" : "text-slate-400"}`}>
+        <span className={`text-xs font-bold ${item.active ? "text-teal-700" : "text-slate-600"}`}>
           {item.label}
         </span>
         {item.label === "Tickets" && calculated.adminReview > 0 && (
@@ -1638,8 +1631,8 @@ export default function AdminDashboard() {
                           animate={{ opacity: 1, y: 0 }}
                           transition={{ delay: Math.min(index, 8) * 0.03 }}
                           whileTap={{ scale: 0.985 }}
-                          onPointerEnter={() => preloadAdminPage(`/admin/complaints/${ticket._id}`)}
-                          onFocus={() => preloadAdminPage(`/admin/complaints/${ticket._id}`)}
+                          onPointerEnter={() => preloadDashboardPage(`/admin/complaints/${ticket._id}`)}
+                          onFocus={() => preloadDashboardPage(`/admin/complaints/${ticket._id}`)}
                           onClick={() => openPage(`/admin/complaints/${ticket._id}`)}
                           className={`group relative flex w-full min-w-0 cursor-pointer flex-col overflow-hidden rounded-[18px] p-3.5 pl-4 text-left shadow-sm transition hover:-translate-y-0.5 hover:border-teal-300 hover:shadow-[0_14px_30px_-14px_rgba(13,148,136,0.6)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-500 ${
                             tone ? tone.card : DEFAULT_TICKET_CARD
@@ -1747,8 +1740,8 @@ export default function AdminDashboard() {
                         <button
                           key={ticket._id}
                           type="button"
-                          onPointerEnter={() => preloadAdminPage(`/admin/complaints/${ticket._id}`)}
-                          onFocus={() => preloadAdminPage(`/admin/complaints/${ticket._id}`)}
+                          onPointerEnter={() => preloadDashboardPage(`/admin/complaints/${ticket._id}`)}
+                          onFocus={() => preloadDashboardPage(`/admin/complaints/${ticket._id}`)}
                           onClick={() => openPage(`/admin/complaints/${ticket._id}`)}
                           className={`group flex w-full cursor-pointer items-center gap-2.5 rounded-2xl border border-slate-200 bg-white px-3 py-2.5 text-left transition hover:border-teal-300 hover:bg-teal-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-500 ${
                             freshIds[ticket._id] ? "adm-fresh" : ""
@@ -1796,8 +1789,8 @@ export default function AdminDashboard() {
                         <button
                           key={op.label}
                           type="button"
-                          onPointerEnter={() => preloadAdminPage(op.path)}
-                          onFocus={() => preloadAdminPage(op.path)}
+                          onPointerEnter={() => preloadDashboardPage(op.path)}
+                          onFocus={() => preloadDashboardPage(op.path)}
                           onClick={() => openPage(op.path)}
                           title={op.sub}
                           className={`flex cursor-pointer flex-col items-center gap-1.5 rounded-2xl p-2.5 text-center transition hover:-translate-y-0.5 hover:shadow-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-500 ${op.tone}`}

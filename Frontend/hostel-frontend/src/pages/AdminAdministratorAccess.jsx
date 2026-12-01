@@ -13,7 +13,14 @@ export default function AdminAdministratorAccess() {
   useEffect(() => {
     const request = new AbortController();
     api.get("/admin/my-access", { signal: request.signal })
-      .then(({ data }) => setCatalogue(data))
+      .then(({ data }) => {
+        if (!Array.isArray(data?.permissionProfiles?.Oversight) ||
+            !Array.isArray(data?.permissionProfiles?.["Full Access"]) ||
+            !data.customTicketActions) {
+          throw new Error("The administrator access profiles are incomplete.");
+        }
+        if (!request.signal.aborted) setCatalogue(data);
+      })
       .catch(() => {
         if (!request.signal.aborted) setError("Couldn’t load the administrator access profiles.");
       });

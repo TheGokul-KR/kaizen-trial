@@ -143,8 +143,10 @@ export default function AdminComplaints() {
   const [stats, setStats] = useState(null);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
+  const [loadError, setLoadError] = useState("");
 
   const [search, setSearch] = useState("");
+  const [searchQuery, setSearchQuery] = useState("");
   const [statusFilter, setStatusFilter] = useState("ALL");
   const [priorityFilter, setPriorityFilter] = useState("ALL");
   const [departmentFilter, setDepartmentFilter] = useState("ALL");
@@ -159,7 +161,7 @@ export default function AdminComplaints() {
   const [reportTo, setReportTo] = useState("");
   const [reportBusy, setReportBusy] = useState(false);
 
-  /* Presentation only: light color-scheme + page font. Restored on unmount. */
+  /* Presentation only: light color scheme. Restored on unmount. */
   useEffect(() => {
     const root = document.documentElement;
     const prevScheme = root.style.colorScheme;
@@ -167,16 +169,9 @@ export default function AdminComplaints() {
     root.style.colorScheme = "light";
     root.style.backgroundColor = "#e6f7f5";
 
-    const font = document.createElement("link");
-    font.rel = "stylesheet";
-    font.href =
-      "https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700;800&display=swap";
-    document.head.appendChild(font);
-
     return () => {
       root.style.colorScheme = prevScheme;
       root.style.backgroundColor = prevBg;
-      font.remove();
     };
   }, []);
 
@@ -189,42 +184,79 @@ export default function AdminComplaints() {
     else setLoading(true);
     try {
       const response = await api.get("/complaints/admin/all", { signal, params: {
-        page, limit: 50, search,
+        page, limit: 50, search: searchQuery,
         status: statusFilter === "ALL" ? undefined : statusFilter,
         priority: priorityFilter === "ALL" ? undefined : priorityFilter,
         department: departmentFilter === "ALL" ? undefined : departmentFilter,
         issueType: issueTypeFilter === "ALL" ? undefined : issueTypeFilter,
         overdue: overdueOnly ? "true" : undefined,
       } });
-      setTickets(response.data);
-      setTotal(Number(response.headers["x-total-count"]) || response.data.length);
+      if (!signal?.aborted) {
+        setTickets(response.data);
+        setTotal(Number(response.headers["x-total-count"]) || response.data.length);
+        setLoadError("");
+      }
     } catch (error) {
-      if (error.code !== "ERR_CANCELED") {
+      if (!signal?.aborted && error.code !== "ERR_CANCELED") {
         console.error("Could not load tickets:", error.message);
-        if (!silent) setTickets([]);
+        setLoadError(error.response?.status === 403
+          ? "Your account doesn’t have permission to view these tickets."
+          : "Tickets couldn’t load. Check your connection and try again.");
+        if (!silent) {
+          setTickets([]);
+          setTotal(0);
+        }
       }
     } finally {
       if (!signal?.aborted) { setLoading(false); setRefreshing(false); }
     }
-  }, [page, search, statusFilter, priorityFilter, departmentFilter, issueTypeFilter, overdueOnly]);
+  }, [page, searchQuery, statusFilter, priorityFilter, departmentFilter, issueTypeFilter, overdueOnly]);
+
+  useEffect(() => {
+    if (search === searchQuery) return;
+    if (!search) {
+      setSearchQuery("");
+      return;
+    }
+    const timeout = setTimeout(() => {
+      setPage(1);
+      setSearchQuery(search);
+    }, 200);
+    return () => clearTimeout(timeout);
+  }, [search, searchQuery]);
 
   useEffect(() => {
     const controller = new AbortController();
-    const timeout = setTimeout(() => fetchTickets(false, controller.signal), 200);
-    return () => { clearTimeout(timeout); controller.abort(); };
+    void fetchTickets(false, controller.signal);
+    return () => controller.abort();
   }, [fetchTickets]);
+
+  const fetchStats = useCallback((signal) => {
+    void api.get("/complaints/admin/stats", { signal })
+      .then(response => { if (!signal.aborted) setStats(response.data); })
+      .catch(() => {});
+  }, []);
+
+  useEffect(() => {
+    const controller = new AbortController();
+    fetchStats(controller.signal);
+    return () => controller.abort();
+  }, [fetchStats]);
 
   useEffect(() => {
     const socket = getSocket();
+    const controller = new AbortController();
     const refresh = () => {
-      void fetchTickets(true);
-      void api.get("/complaints/admin/stats").then(response => setStats(response.data)).catch(() => {});
+      void fetchTickets(true, controller.signal);
+      fetchStats(controller.signal);
     };
-    void api.get("/complaints/admin/stats").then(response => setStats(response.data)).catch(() => {});
     const events = ["newComplaint", "complaintUpdated", "ticketAssigned", "ticketEscalated", "ticketReopened"];
     events.forEach(event => socket?.on(event, refresh));
-    return () => events.forEach(event => socket?.off(event, refresh));
-  }, [fetchTickets]);
+    return () => {
+      controller.abort();
+      events.forEach(event => socket?.off(event, refresh));
+    };
+  }, [fetchStats, fetchTickets]);
 
   /* =======================================================
      FILTERING
@@ -561,7 +593,14 @@ export default function AdminComplaints() {
                 />
                 <input
                   value={search}
-                  onChange={(event) => applyFirstPage(() => setSearch(event.target.value))}
+                  onChange={(event) => {
+                    const value = event.target.value;
+                    setSearch(value);
+                    if (!value) {
+                      setPage(1);
+                      setSearchQuery("");
+                    }
+                  }}
                   placeholder="Search ticket, title, department, location, technician..."
                   className="h-11 w-full rounded-2xl bg-[#eaf7f6] pl-10 pr-4 text-xs font-medium text-slate-800 outline-none transition placeholder:text-slate-400 focus:bg-white focus:ring-2 focus:ring-teal-500/40"
                 />
@@ -758,6 +797,13 @@ export default function AdminComplaints() {
           </div>
         ) : null}
 
+        {loadError && (
+          <div role="alert" className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-rose-200 bg-rose-50 px-4 py-2 text-sm text-rose-900">
+            <p>{loadError}</p>
+            <button type="button" disabled={loading || refreshing} onClick={() => fetchTickets(true)} className="min-h-11 rounded-xl px-3 font-semibold underline disabled:opacity-50">Try again</button>
+          </div>
+        )}
+
         {/* RESULT COUNT */}
         <div className="flex items-center justify-between px-1">
           <p className="text-xs font-bold text-teal-800/70">
@@ -814,9 +860,9 @@ export default function AdminComplaints() {
                       <div className="mb-3 flex h-12 w-12 items-center justify-center rounded-full bg-teal-50 text-teal-500">
                         <Ticket size={22} />
                       </div>
-                      <p className="font-bold text-[#0f2f3a]">No tickets found</p>
+                      <p className="font-bold text-[#0f2f3a]">{loadError ? "Tickets unavailable" : "No tickets found"}</p>
                       <p className="mt-1 text-xs text-slate-500">
-                        Try changing your search or filters.
+                        {loadError ? "Use Try again to reload the list." : "Try changing your search or filters."}
                       </p>
                       {hasFilters ? (
                         <button
@@ -977,9 +1023,9 @@ export default function AdminComplaints() {
               <div className="mx-auto mb-3 flex h-12 w-12 items-center justify-center rounded-full bg-teal-50 text-teal-500">
                 <Ticket size={22} />
               </div>
-              <p className="font-bold text-[#0f2f3a]">No tickets found</p>
+              <p className="font-bold text-[#0f2f3a]">{loadError ? "Tickets unavailable" : "No tickets found"}</p>
               <p className="mt-1 text-xs text-slate-500">
-                Try changing your search or filters.
+                {loadError ? "Use Try again to reload the list." : "Try changing your search or filters."}
               </p>
               {hasFilters ? (
                 <button

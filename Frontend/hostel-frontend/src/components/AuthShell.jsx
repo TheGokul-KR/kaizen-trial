@@ -1,4 +1,3 @@
-import { useEffect } from "react";
 import { motion, useReducedMotion } from "framer-motion";
 import {
   AlertCircle,
@@ -129,16 +128,6 @@ function LifecycleDiagram() {
 
 export default function AuthShell({ headline, sub, children }) {
   const { reduce, container, item } = useAuthMotion();
-
-  /* make sure DM Sans is loaded on these public pages too */
-  useEffect(() => {
-    const font = document.createElement("link");
-    font.rel = "stylesheet";
-    font.href =
-      "https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700;800&display=swap";
-    document.head.appendChild(font);
-    return () => font.remove();
-  }, []);
 
   return (
     <div
