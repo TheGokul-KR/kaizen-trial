@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
-import { useNavigate } from "react-router-dom";
+import { useNavigate, useSearchParams } from "react-router-dom";
 import {
   Search,
   RefreshCw,
@@ -15,6 +15,7 @@ import {
 } from "lucide-react";
 import { getSocket } from "../services/socket";
 import api from "../services/api";
+import { lastCompletedMonth, prepareMonthlyReport, reportMonthLabel } from "../services/monthlyComplaintReport";
 
 /* =========================================================
    STATUS CONFIG
@@ -136,6 +137,7 @@ const selectClass =
 
 export default function AdminComplaints() {
   const navigate = useNavigate();
+  const [searchParams, setSearchParams] = useSearchParams();
 
   const [tickets, setTickets] = useState([]);
   const [total, setTotal] = useState(0);
@@ -156,10 +158,14 @@ export default function AdminComplaints() {
   const [showFilters, setShowFilters] = useState(false);
 
   // PDF report filters
-  const [showReport, setShowReport] = useState(false);
+  const showReport = searchParams.get("report") === "monthly";
+  const [reportMode, setReportMode] = useState("monthly");
+  const [reportMonth, setReportMonth] = useState(lastCompletedMonth);
   const [reportFrom, setReportFrom] = useState("");
   const [reportTo, setReportTo] = useState("");
   const [reportBusy, setReportBusy] = useState(false);
+  const [reportError, setReportError] = useState("");
+  const [reportParts, setReportParts] = useState([]);
 
   /* Presentation only: light color scheme. Restored on unmount. */
   useEffect(() => {
@@ -316,6 +322,51 @@ export default function AdminComplaints() {
   const resetReportFilters = () => {
     setReportFrom("");
     setReportTo("");
+  };
+
+  const setShowReport = (open) => {
+    setReportError("");
+    setReportParts([]);
+    const params = new URLSearchParams(searchParams);
+    if (open) params.set("report", "monthly");
+    else params.delete("report");
+    setSearchParams(params, { replace: true });
+  };
+
+  const downloadMonthlyPDF = async () => {
+    setReportError("");
+    if (!/^20\d\d-(0[1-9]|1[0-2])$/.test(reportMonth) || reportMonth > lastCompletedMonth()) {
+      setReportError("Choose a completed month.");
+      return;
+    }
+    const nativePrinter = window.KaizenReport;
+    const reportWindow = nativePrinter ? null : window.open("", "_blank", "width=1200,height=800");
+    if (!nativePrinter && !reportWindow) {
+      setReportError("Allow pop-ups to open the report.");
+      return;
+    }
+    if (reportWindow) reportWindow.opener = null;
+    setReportBusy(true);
+    try {
+      const parts = await prepareMonthlyReport(reportMonth, { splitForAndroid: Boolean(nativePrinter) });
+      if (parts.length > 1) {
+        setReportParts(parts);
+      } else if (nativePrinter) {
+        nativePrinter.postMessage(parts[0]);
+      } else if (!reportWindow.closed) {
+        reportWindow.document.open();
+        reportWindow.document.write(parts[0]);
+        reportWindow.document.close();
+        reportWindow.print();
+      }
+    } catch (error) {
+      reportWindow?.close();
+      setReportError(error.response?.status === 403
+        ? "Your administrator account doesn’t have permission to download monthly reports."
+        : error.response?.data?.message || error.message || "Could not prepare the monthly report.");
+    } finally {
+      setReportBusy(false);
+    }
   };
 
   const escapeHtml = (value) =>
@@ -709,24 +760,25 @@ export default function AdminComplaints() {
         {/* PDF REPORT PANEL */}
         {showReport ? (
           <div className="fixed inset-0 z-[9999] flex items-end justify-center bg-slate-950/55 p-0 backdrop-blur-[2px] sm:items-center sm:p-4">
-            <div className="w-full max-w-md overflow-hidden rounded-t-[28px] bg-white shadow-2xl sm:rounded-[26px]">
+            <div role="dialog" aria-modal="true" aria-labelledby="report-heading" className="max-h-[90dvh] w-full max-w-md overflow-y-auto rounded-t-[28px] bg-white shadow-2xl sm:rounded-[26px]">
               <div className="flex items-center justify-between gap-3 px-5 pb-3 pt-5">
                 <div className="flex min-w-0 items-center gap-3">
                   <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl bg-teal-100 text-teal-700">
                     <FileDown size={18} />
                   </div>
                   <div className="min-w-0">
-                    <h2 className="text-sm font-extrabold text-[#0f2f3a]">
-                      Download Maintenance PDF
+                    <h2 id="report-heading" className="text-sm font-extrabold text-[#0f2f3a]">
+                      Maintenance Reports
                     </h2>
                     <p className="mt-0.5 text-[11px] font-medium text-slate-500">
-                      Leave the dates empty to download all tickets up to now.
+                      Save a monthly report or create a summary for a date range.
                     </p>
                   </div>
                 </div>
 
                 <button
                   type="button"
+                  disabled={reportBusy}
                   onClick={() => setShowReport(false)}
                   aria-label="Close"
                   className="flex h-9 w-9 shrink-0 cursor-pointer items-center justify-center rounded-full bg-[#eaf7f6] text-slate-500 hover:bg-teal-100"
@@ -736,7 +788,67 @@ export default function AdminComplaints() {
               </div>
 
               <div className="p-5 pt-2">
-                <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                <label className="block text-xs font-bold text-teal-900">
+                  Report type
+                  <select
+                    value={reportMode}
+                    disabled={reportBusy}
+                    onChange={(event) => {
+                      setReportMode(event.target.value);
+                      setReportError("");
+                      setReportParts([]);
+                    }}
+                    className={`mt-1.5 ${selectClass}`}
+                  >
+                    <option value="monthly">Detailed monthly report</option>
+                    <option value="summary">Date range summary</option>
+                  </select>
+                </label>
+
+                {reportMode === "monthly" ? (
+                  <div className="mt-4 space-y-3">
+                    <label className="block text-xs font-bold text-teal-900">
+                      Month (IST)
+                      <input
+                        type="month"
+                        placeholder="YYYY-MM"
+                        min="2000-01"
+                        max={lastCompletedMonth()}
+                        value={reportMonth}
+                        disabled={reportBusy}
+                        onChange={(event) => {
+                          setReportMonth(event.target.value);
+                          setReportError("");
+                          setReportParts([]);
+                        }}
+                        className={`mt-1.5 min-w-0 ${selectClass}`}
+                      />
+                    </label>
+                    <p className="rounded-2xl bg-teal-50 p-3 text-xs leading-relaxed text-teal-900">
+                      Includes each complaint, its recorded timeline, and open work carried forward. The latest completed month is {reportMonthLabel(lastCompletedMonth())}.
+                    </p>
+                    {reportParts.length > 0 ? (
+                      <div className="grid gap-2">
+                        <p className="text-xs text-slate-600">This report is split for Android printing. Save each part.</p>
+                        {reportParts.map((part, index) => (
+                          <button key={index} type="button" onClick={() => window.KaizenReport.postMessage(part)}
+                            className="min-h-11 rounded-xl bg-teal-50 px-3 text-sm font-bold text-teal-900 hover:bg-teal-100">
+                            Save part {index + 1} of {reportParts.length}
+                          </button>
+                        ))}
+                      </div>
+                    ) : (
+                      <button type="button" disabled={reportBusy} onClick={downloadMonthlyPDF}
+                        className="inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-2xl bg-[#0f766e] px-4 text-xs font-extrabold text-white hover:bg-[#115e59] disabled:opacity-50">
+                        <FileDown size={15} />
+                        {reportBusy ? "Preparing report…" : "Download detailed PDF"}
+                      </button>
+                    )}
+                    {reportError && <p role="alert" className="text-xs font-semibold text-rose-800">{reportError}</p>}
+                  </div>
+                ) : (
+                  <>
+                <div className="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-2">
                   <label className="text-[10px] font-extrabold uppercase tracking-wider text-teal-700/60">
                     From
                     <input
@@ -788,9 +900,11 @@ export default function AdminComplaints() {
                     Download PDF
                   </button>
                 </div>
+                  </>
+                )}
 
                 <p className="mt-3 text-[10px] leading-relaxed text-slate-400">
-                  The browser print window will open. Choose <b>Save as PDF</b>.
+                  Choose <b>Save as PDF</b> in the print window.
                 </p>
               </div>
             </div>

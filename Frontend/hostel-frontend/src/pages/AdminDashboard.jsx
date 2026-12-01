@@ -12,6 +12,7 @@ import {
   ChevronRight,
   Clock3,
   Filter,
+  FileDown,
   LayoutDashboard,
   Menu,
   RefreshCw,
@@ -33,6 +34,7 @@ import {
 
 import api from "../services/api";
 import { preloadDashboardPage } from "../services/dashboardPageLoaders";
+import { lastCompletedMonth, reportMonthLabel } from "../services/monthlyComplaintReport";
 import { getSocket } from "../services/socket";
 import BrandBar from "../components/BrandBar";
 import KaizenMark from "../components/KaizenMark";
@@ -1259,6 +1261,19 @@ export default function AdminDashboard() {
 
         {/* MAIN */}
         <main className="relative z-10 mx-auto -mt-8 w-full max-w-[1280px] space-y-3.5 px-4 pb-[calc(7.5rem+env(safe-area-inset-bottom))] sm:px-6 lg:pb-10">
+          {ticketsVisible && canAccess("oversight.reports") && (
+            <button
+              type="button"
+              onClick={() => openPage("/admin/complaints?report=monthly")}
+              className="flex min-h-12 w-full items-center gap-3 rounded-2xl bg-white px-4 py-2 text-left text-teal-900 shadow-sm ring-1 ring-teal-100 hover:bg-teal-50"
+            >
+              <FileDown size={18} className="shrink-0" aria-hidden="true" />
+              <span className="flex-1 text-sm font-bold">Monthly report available</span>
+              <span className="text-right text-xs font-medium">{reportMonthLabel(lastCompletedMonth())}</span>
+              <ChevronRight size={16} className="shrink-0" aria-hidden="true" />
+            </button>
+          )}
+
           {/* ERROR */}
           {error && (
             <motion.div

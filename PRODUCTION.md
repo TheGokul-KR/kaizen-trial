@@ -48,6 +48,12 @@ The college can host the website and API together as one Node.js 24 service behi
 4. Schedule the cutover with college IT. Stop the old service from writing to the live database before enabling production writes and reminders on the new service. Keep the previous deployment and backups available for recovery.
 5. Build and sign the college Android release for the approved HTTPS domain. The installed trial APK targets the trial domain.
 
+## Monthly reports and backups
+
+- Admins with ticket viewing and oversight report access can open **Monthly report available** on the Admin dashboard. KAIZEN offers completed calendar months in India Standard Time and builds each PDF when requested. Reports include the recorded timeline through month end and identify fields that show current information. Save the PDF through the device’s print dialog.
+- Keep a separate, scheduled database backup and an export of the original attachments in college-controlled encrypted storage. Check both with a restore or retrieval test. The report does not contain the original media or replace these backups.
+- Reporting is read-only. Keep pending, in-progress, and reopened complaints with their attachments. Before introducing video deletion, have the college confirm a retention period measured from final closure and how to preserve evidence for cases under review.
+
 ## Enable Android background alerts
 
 1. In a college-controlled Firebase project, register the Android app with the package name `com.kaizen.iiet`. Download its `google-services.json` to `Android/app/google-services.json`. Use `com.kaizen.iiet.trial` with separate Firebase and backend settings for trial delivery.

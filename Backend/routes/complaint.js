@@ -10,6 +10,7 @@ const Complaint = require("../models/complaint");
 const mongoose = require("mongoose");
 const { resolutionUploadStatuses } = require("../utils/ticketWorkflow");
 const { serveTrialMedia } = require("../utils/trialTicketMedia");
+const { getMonthlyComplaintReport } = require("../services/monthlyComplaintReport");
 
 async function requireResolutionUploadAccess(req, res, next) {
   if (!mongoose.isValidObjectId(req.params.id)) return res.status(400).json({ message: "Invalid ticket ID" });
@@ -95,6 +96,14 @@ router.get(
   auth(["Admin"]),
   requireAdminPermission("tickets.view"),
   controller.getAllComplaints
+);
+
+router.get(
+  "/admin/reports/monthly",
+  auth(["Admin"]),
+  requireAdminPermission("tickets.view"),
+  requireAdminPermission("oversight.reports"),
+  getMonthlyComplaintReport
 );
 
 // Edit ticket before/while admin review
