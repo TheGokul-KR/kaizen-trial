@@ -7,6 +7,7 @@ import BrandLoader from "../components/BrandLoader";
 import api from "../services/api";
 import { storeSessionProfile } from "../utils/clearSession";
 import { syncAndroidPush } from "../services/androidPush";
+import { isAndroidApp } from "../utils/androidApp";
 
 import AuthShell, {
   BackLink,
@@ -18,11 +19,13 @@ import AuthShell, {
 } from "../components/AuthShell";
 
 function Login() {
+  const canKeepSignedIn = isAndroidApp && window.kaizenScreenLock === true;
   const [identifier, setIdentifier] = useState(() => localStorage.getItem("iiet_remember_me") === "true"
     ? localStorage.getItem("iiet_remembered_identifier") || ""
     : "");
   const [password, setPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
+  const [keepSignedIn, setKeepSignedIn] = useState(canKeepSignedIn);
   const [rememberMe, setRememberMe] = useState(() => {
     return localStorage.getItem("iiet_remember_me") === "true";
   });
@@ -49,6 +52,7 @@ function Login() {
       const res = await api.post("/auth/login", {
         identifier: identifier.trim(),
         password,
+        keepSignedIn: canKeepSignedIn && keepSignedIn,
       });
 
       if (!res.data?.user?.id) {
@@ -128,7 +132,7 @@ function Login() {
       <motion.form
         onSubmit={handleLogin}
         variants={container}
-        initial="hidden"
+        initial={false}
         animate="show"
         className="mt-4 space-y-3.5 sm:mt-5 sm:space-y-4"
       >
@@ -185,6 +189,21 @@ function Login() {
             </button>
           </div>
         </motion.div>
+
+        {isAndroidApp && (
+          <motion.div variants={item} className="rounded-xl border border-[#d6e0d1] bg-[#f1f5eb] px-3 py-2.5">
+            <label className="flex cursor-pointer items-start gap-2.5">
+              <input type="checkbox" checked={keepSignedIn} disabled={!canKeepSignedIn} onChange={(e) => setKeepSignedIn(e.target.checked)}
+                aria-describedby="keep-signed-in-help" className="mt-0.5 h-[18px] w-[18px] shrink-0 accent-[#207250]" />
+              <span>
+                <span className="block text-sm font-bold text-[#132e24]">Keep me signed in for 30 days</span>
+                <span id="keep-signed-in-help" className="block text-xs leading-5 text-[#486357]">
+                  {canKeepSignedIn ? "Use this on your own phone. Turn it off on a shared device." : "This option needs the latest KAIZEN app and an Android screen lock."}
+                </span>
+              </span>
+            </label>
+          </motion.div>
+        )}
 
         <motion.div
           variants={item}

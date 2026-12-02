@@ -2,6 +2,7 @@ import axios from "axios";
 
 import { apiBaseUrl } from "./apiBase";
 import { clearSession } from "../utils/clearSession";
+import { persistAndroidSession } from "./androidSession";
 
 const api = axios.create({
   baseURL: apiBaseUrl,
@@ -33,8 +34,13 @@ api.interceptors.request.use(
    RESPONSE INTERCEPTOR
 ========================================================= */
 
+const sessionCookieUpdates = new Set(["/auth/login", "/auth/logout", "/auth/change-password"]);
+
 api.interceptors.response.use(
-  (response) => response,
+  async (response) => {
+    if (sessionCookieUpdates.has(response.config.url)) await persistAndroidSession();
+    return response;
+  },
 
   (error) => {
     if (!error.response) {

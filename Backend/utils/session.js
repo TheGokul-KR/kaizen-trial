@@ -6,6 +6,7 @@ const RevokedSession = require("../models/RevokedSession");
 const hash = (value) => createHash("sha256").update(value).digest("hex");
 const sessionAudience = "kaizen-session-v2";
 const oneHour = 60 * 60 * 1000;
+const trustedSessionLifetime = 30 * 24 * oneHour;
 
 function sessionCookieName() {
   return process.env.NODE_ENV === "production" ? "__Host-kaizen-session" : "kaizen-session";
@@ -15,13 +16,16 @@ function cookieOptions() {
   return { httpOnly: true, secure: process.env.NODE_ENV === "production", sameSite: "lax", path: "/" };
 }
 
-function sessionLifetime(role) {
+function sessionLifetime(role, trustedDevice = false) {
+  if (trustedDevice) return trustedSessionLifetime;
   return role === "Admin" || role === "ManagementAdmin" ? 4 * oneHour : 7 * 24 * oneHour;
 }
 
-function issueSession(res, user) {
-  const maxAge = sessionLifetime(user.role);
-  const token = jwt.sign({ id: String(user._id), version: user.sessionVersion || 0 }, process.env.JWT_SECRET, {
+function issueSession(res, user, trustedDevice = false) {
+  const maxAge = sessionLifetime(user.role, trustedDevice);
+  const token = jwt.sign({
+    id: String(user._id), version: user.sessionVersion || 0, trustedDevice,
+  }, process.env.JWT_SECRET, {
     algorithm: "HS256",
     audience: sessionAudience,
     expiresIn: maxAge / 1000,
@@ -61,7 +65,7 @@ async function loadSession(token) {
       .lean(),
     RevokedSession.exists({ _id: key }),
   ]);
-  if (!account?.role || revoked || (claims.exp - claims.iat) * 1000 > sessionLifetime(account.role)) return null;
+  if (!account?.role || revoked || (claims.exp - claims.iat) * 1000 > sessionLifetime(account.role, claims.trustedDevice === true)) return null;
 
   return {
     user: { ...account, id: String(account._id), userId: String(account._id) },

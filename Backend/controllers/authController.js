@@ -92,7 +92,7 @@ exports.login = async (req, res) => {
       { $set: { lastLogin: new Date() } });
     if (!result.matchedCount) return invalidCredentials(res);
 
-    issueSession(res, user);
+    issueSession(res, user, req.body?.keepSignedIn === true);
     return res.json({ message: "Login successful", user: getUserResponse(user) });
   } catch (error) {
     console.error("Login failed:", error.message);

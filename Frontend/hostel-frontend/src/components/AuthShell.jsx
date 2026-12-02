@@ -127,66 +127,57 @@ function LifecycleDiagram() {
 /* ---------- shell ---------- */
 
 export default function AuthShell({ headline, sub, children }) {
-  const { reduce, container, item } = useAuthMotion();
-
   return (
     <div
-      className="kz-auth relative isolate flex min-h-[100dvh] flex-col overflow-x-clip bg-[#092f25] lg:flex-row"
+      className="kz-auth relative isolate flex min-h-dvh flex-col overflow-x-clip bg-[#edf2e8] lg:flex-row"
       style={{ fontFamily: FONT }}
     >
       <style>{css}</style>
 
       {/* HERO */}
-      <section className="relative overflow-hidden rounded-b-[32px] bg-[radial-gradient(ellipse_at_right,#225e45,#092f25_67%)] px-4 pb-10 pt-[calc(0.75rem+env(safe-area-inset-top))] text-white sm:px-8 sm:pb-14 lg:flex lg:w-1/2 lg:flex-col lg:justify-center lg:rounded-none lg:px-14 lg:py-14 xl:px-20">
+      <section className="relative overflow-hidden rounded-b-[30px] bg-[radial-gradient(ellipse_at_right,#225e45,#092f25_67%)] px-5 pb-12 pt-[calc(1.25rem+env(safe-area-inset-top))] text-white sm:px-8 sm:pb-14 lg:flex lg:w-1/2 lg:flex-col lg:justify-center lg:rounded-none lg:px-14 lg:py-14 xl:px-20">
         <div aria-hidden="true" className="pointer-events-none absolute -right-12 top-1/2 -translate-y-1/2 opacity-[0.17] lg:-right-4">
           <KaizenMarkSvg size={250} variant="plain" className="rotate-[-12deg]" decorative />
         </div>
 
-        <motion.div
-          variants={container}
-          initial="hidden"
-          animate="show"
+        <div
           className="relative z-10 mx-auto w-full max-w-[480px] lg:mx-0 lg:max-w-[540px]"
         >
           {/* one logo per screen size so the tagline always fits on one line */}
-          <motion.div variants={item}>
+          <div>
             <BrandBar tone="dark" size="sm" className="sm:hidden" />
             <BrandBar tone="dark" size="md" className="hidden sm:inline-flex lg:hidden" />
             <BrandBar tone="dark" size="lg" className="hidden lg:inline-flex" />
-          </motion.div>
+          </div>
 
-          <motion.h1
-            variants={item}
+          <h1
             className="mt-3 text-[1.375rem] font-extrabold leading-[1.15] tracking-tight sm:mt-8 sm:text-[clamp(1.75rem,1.2rem+2.2vw,3rem)] sm:leading-[1.12]"
           >
             {headline}
-          </motion.h1>
+          </h1>
 
           {sub && (
-            <motion.p variants={item} className="mt-3 hidden max-w-[420px] text-base leading-7 text-white/85 sm:block">
+            <p className="mt-3 hidden max-w-[420px] text-base leading-7 text-white/85 sm:block">
               {sub}
-            </motion.p>
+            </p>
           )}
 
           {!isAndroidApp && (
-            <motion.div variants={item} className="mt-3 sm:mt-8">
+            <div className="mt-8 hidden lg:block">
               <LifecycleDiagram />
-            </motion.div>
+            </div>
           )}
-        </motion.div>
+        </div>
       </section>
 
       {/* FORM SHEET */}
-      <section className="relative z-10 -mt-6 flex-1 rounded-t-[32px] bg-[#fafbf5] px-5 pb-[calc(1.5rem+env(safe-area-inset-bottom))] pt-4 sm:px-8 sm:pt-7 lg:mt-0 lg:flex lg:w-1/2 lg:flex-none lg:items-center lg:justify-center lg:rounded-none lg:bg-[#edf2e8] lg:px-10 lg:py-12">
-        <motion.div
-          initial={reduce ? false : { opacity: 0, y: 24 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ duration: reduce ? 0 : 0.3, ease: [0.16, 1, 0.3, 1] }}
-          className="mx-auto w-full max-w-[440px] lg:rounded-2xl lg:border lg:border-[#d6e0d1] lg:bg-[#fafbf5] lg:p-10"
+      <section className="relative z-10 -mt-7 flex flex-1 items-start justify-center px-4 pb-[calc(1.25rem+env(safe-area-inset-bottom))] sm:px-8 lg:mt-0 lg:w-1/2 lg:flex-none lg:items-center lg:px-10 lg:py-12">
+        <div
+          className="w-full max-w-[440px] rounded-[24px] border border-[#d6e0d1] bg-[#fafbf5] p-4 shadow-[0_12px_32px_-24px_#225e45] sm:p-7 lg:p-9"
         >
           {children}
 
-        </motion.div>
+        </div>
       </section>
     </div>
   );

@@ -96,7 +96,7 @@ function ForgotPassword() {
       <motion.form
         onSubmit={handleSendOTP}
         variants={container}
-        initial="hidden"
+        initial={false}
         animate="show"
         className="mt-6 space-y-4"
       >

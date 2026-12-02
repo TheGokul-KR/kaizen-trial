@@ -44,7 +44,7 @@ public final class LauncherIntro extends View {
         stop();
         time = 0;
         animator = ValueAnimator.ofFloat(0, 1);
-        animator.setDuration(1900);
+        animator.setDuration(1250);
         animator.setInterpolator(new LinearInterpolator());
         animator.addUpdateListener(value -> {
             time = (Float) value.getAnimatedValue();

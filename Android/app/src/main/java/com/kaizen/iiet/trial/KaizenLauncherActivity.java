@@ -1,8 +1,10 @@
 package com.kaizen.iiet.trial;
 
 import android.app.Activity;
+import android.app.KeyguardManager;
 import android.content.ActivityNotFoundException;
 import android.content.Intent;
+import android.content.Context;
 import android.net.Uri;
 import android.net.http.SslError;
 import android.os.Build;
@@ -28,12 +30,23 @@ import androidx.core.graphics.Insets;
 import androidx.core.view.ViewCompat;
 import androidx.core.view.WindowCompat;
 import androidx.core.view.WindowInsetsCompat;
+import androidx.webkit.WebViewCompat;
+import androidx.webkit.WebViewFeature;
+import androidx.webkit.WebViewOutcomeReceiver;
+import androidx.webkit.WebViewStartUpConfig;
+import androidx.webkit.WebViewStartUpResult;
+import androidx.webkit.WebViewStartupException;
 
 import java.net.URI;
+import java.util.Collections;
 import java.util.Locale;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
 
 public final class KaizenLauncherActivity extends Activity {
     private static final String SAVED_PAGE = "kaizenPage";
+    private static final String INTRO_COMPLETE = "introComplete";
+    private static final ExecutorService WEBVIEW_WORK = Executors.newSingleThreadExecutor();
 
     private View panel;
     private View progress;
@@ -50,6 +63,8 @@ public final class KaizenLauncherActivity extends Activity {
     private NativePushAlerts pushAlerts;
     private boolean failed;
     private boolean pageReady;
+    private boolean webViewStarting;
+    private boolean webViewStarted;
 
     private final Runnable waiting = () -> status.setText(R.string.launcher_waiting);
     private final Runnable timeout = () -> {
@@ -87,19 +102,20 @@ public final class KaizenLauncherActivity extends Activity {
         retry.setOnClickListener(view -> openPage(requestedPage));
         home = Uri.parse(getString(R.string.kaizen_launch_url));
         filePicker = new NativeFilePicker(this);
-        filePicker.removeOldCaptures();
+        WEBVIEW_WORK.execute(filePicker::removeOldCaptures);
         reportPrinter = new NativeReportPrinter(this, home.toString());
         pushAlerts = new NativePushAlerts(this, home);
 
         String savedPage = state == null ? null : state.getString(SAVED_PAGE);
         Uri restored = savedPage == null ? null : Uri.parse(savedPage);
         Uri initial = isAppPage(restored) ? restored : entryPage(getIntent());
-        if (state == null && LauncherIntro.motionEnabled()) {
+        if (state == null && home.equals(initial) && LauncherIntro.motionEnabled()
+                && !getPreferences(Context.MODE_PRIVATE).getBoolean(INTRO_COMPLETE, false)) {
             introOverlay.setVisibility(View.VISIBLE);
             panel.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS);
             intro.start(this::finishIntro);
         }
-        // Give the launcher a frame to draw before initializing Android System WebView.
+        // Give the launcher a frame to draw before starting the WebView provider.
         panel.postOnAnimation(() -> panel.postOnAnimation(() -> {
             if (!isFinishing() && !isDestroyed() && requestedPage == null) openPage(initial);
         }));
@@ -130,7 +146,7 @@ public final class KaizenLauncherActivity extends Activity {
         Uri link = intent.getData();
         if (Intent.ACTION_VIEW.equals(intent.getAction()) && isAppPage(link)
                 && !"/".equals(link.getEncodedPath())) return link;
-        return home.buildUpon().path("/login").build();
+        return home;
     }
 
     private boolean isAppPage(Uri url) {
@@ -171,6 +187,10 @@ public final class KaizenLauncherActivity extends Activity {
         failed = false;
         pageReady = false;
         showLoading();
+        if (!webViewStarted) {
+            startWebView();
+            return;
+        }
         if (page == null) {
             try {
                 createWebView();
@@ -181,6 +201,26 @@ public final class KaizenLauncherActivity extends Activity {
             }
         }
         page.loadUrl(url.toString());
+    }
+
+    private void startWebView() {
+        if (webViewStarting) return;
+        webViewStarting = true;
+        WebViewStartUpConfig config = new WebViewStartUpConfig.Builder(WEBVIEW_WORK).build();
+        WebViewCompat.startUpWebView(getApplicationContext(), config, new WebViewOutcomeReceiver<WebViewStartUpResult, WebViewStartupException>() {
+            @Override
+            public void onResult(WebViewStartUpResult result) {
+                webViewStarting = false;
+                webViewStarted = true;
+                if (!isFinishing() && !isDestroyed() && !failed) openPage(requestedPage);
+            }
+
+            @Override
+            public void onError(WebViewStartupException error) {
+                webViewStarting = false;
+                if (!isFinishing() && !isDestroyed()) showError(R.string.launcher_unavailable);
+            }
+        });
     }
 
     private void createWebView() {
@@ -200,7 +240,7 @@ public final class KaizenLauncherActivity extends Activity {
         WebSettings settings = page.getSettings();
         settings.setJavaScriptEnabled(true);
         settings.setDomStorageEnabled(true);
-        settings.setUserAgentString(settings.getUserAgentString() + " KaizenAndroid/1.4 KaizenLocalIntro/1");
+        settings.setUserAgentString(settings.getUserAgentString() + " KaizenAndroid/1.3.0 KaizenLocalIntro/1");
         settings.setAllowFileAccess(false);
         settings.setAllowContentAccess(false);
         settings.setAllowFileAccessFromFileURLs(false);
@@ -209,7 +249,28 @@ public final class KaizenLauncherActivity extends Activity {
         settings.setJavaScriptCanOpenWindowsAutomatically(false);
         settings.setMediaPlaybackRequiresUserGesture(true);
         settings.setSaveFormData(false);
-        CookieManager.getInstance().setAcceptThirdPartyCookies(page, false);
+        CookieManager cookies = CookieManager.getInstance();
+        cookies.setAcceptCookie(true);
+        cookies.setAcceptThirdPartyCookies(page, false);
+        if (WebViewFeature.isFeatureSupported(WebViewFeature.WEB_MESSAGE_LISTENER)) {
+            Uri origin = home.buildUpon().path(null).build();
+            WebViewCompat.addWebMessageListener(page, "KaizenSession", Collections.singleton(origin.toString()),
+                    (view, message, sourceOrigin, mainFrame, reply) -> {
+                        if (!mainFrame || !origin.equals(sourceOrigin) || !"persist".equals(message.getData())) return;
+                        WEBVIEW_WORK.execute(() -> {
+                            cookies.flush();
+                            view.post(() -> {
+                                if (page == view) reply.postMessage("saved");
+                            });
+                        });
+                    });
+        }
+        if (WebViewFeature.isFeatureSupported(WebViewFeature.DOCUMENT_START_SCRIPT)) {
+            boolean locked = getSystemService(KeyguardManager.class).isDeviceSecure();
+            WebViewCompat.addDocumentStartJavaScript(page,
+                    "if (window === window.top) window.kaizenScreenLock = " + locked + ";",
+                    Collections.singleton(home.buildUpon().path(null).build().toString()));
+        }
         reportPrinter.attach(page);
         pushAlerts.attach(page);
         content.addView(page, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
@@ -234,6 +295,9 @@ public final class KaizenLauncherActivity extends Activity {
     }
 
     private void finishIntro() {
+        if (introOverlay.getVisibility() == View.VISIBLE) {
+            getPreferences(Context.MODE_PRIVATE).edit().putBoolean(INTRO_COMPLETE, true).apply();
+        }
         intro.stop();
         introOverlay.setVisibility(View.GONE);
         panel.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_AUTO);
@@ -349,6 +413,12 @@ public final class KaizenLauncherActivity extends Activity {
     protected void onPause() {
         if (page != null) page.onPause();
         super.onPause();
+    }
+
+    @Override
+    protected void onStop() {
+        if (page != null) WEBVIEW_WORK.execute(() -> CookieManager.getInstance().flush());
+        super.onStop();
     }
 
     @Override
