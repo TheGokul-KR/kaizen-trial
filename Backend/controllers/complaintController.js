@@ -9,6 +9,7 @@ const { presentTicket } = require("../utils/ticketMedia");
 const { assignableStatuses, resolutionUploadStatuses } = require("../utils/ticketWorkflow");
 const { withTechnicianWorkload } = require("../utils/technicianWorkload");
 const { notifyTicketAction } = require("../utils/ticketNotifications");
+const { repairPhotoSlots } = require("../utils/evidenceLimits");
 // =======================================================
 // HELPERS
 // =======================================================
@@ -2224,6 +2225,9 @@ if (
 ) {
   const uploadedFiles =
     getUploadedAttachments(req.files);
+  if (uploadedFiles.length > repairPhotoSlots(ticket)) {
+    return res.status(409).json({ message: "This ticket already has repair evidence. Submit with the existing evidence or remove extra selected photos." });
+  }
 
   // Never report success if uploaded files
   // could not be converted into valid attachments.
@@ -2318,6 +2322,9 @@ ticket.status =
         err
       );
 
+      if (err.name === "VersionError") {
+        return res.status(409).json({ message: "This ticket changed while saving. Refresh it and try again." });
+      }
       return res.status(500).json({
         message:
           "Unable to submit resolution",
@@ -2994,6 +3001,9 @@ exports.uploadRepairImage =
         getUploadedAttachments(
           req.files
         );
+      if (uploadedFiles.length > repairPhotoSlots(ticket)) {
+        return res.status(409).json({ message: "This ticket already has the maximum number of repair photos." });
+      }
 
       ticket.resolutionAttachments.push(
         ...uploadedFiles
@@ -3022,6 +3032,9 @@ exports.uploadRepairImage =
         err
       );
 
+      if (err.name === "VersionError") {
+        return res.status(409).json({ message: "This ticket changed while saving. Refresh it and try again." });
+      }
       return res.status(500).json({
         message:
           "Unable to upload resolution evidence",

@@ -26,6 +26,7 @@ import {
   Paperclip,
 } from "lucide-react";
 import api from "../services/api";
+import { MAX_PHOTO_BYTES, MAX_VIDEO_BYTES, PHOTO_TYPES, prepareEvidencePhoto, validateEvidenceVideo } from "../services/evidenceMedia";
 
 // =======================================================
 // TICKET OPTIONS
@@ -105,33 +106,10 @@ const PRIORITIES = [
 // =======================================================
 // MEDIA LIMITS
 // =======================================================
-//
-// These values intentionally match Backend/middleware/upload.js
-//
-// Maximum:
-// - 2 photos and 1 video per ticket
-// - 4 MB per image
-// - 10 MB per video
-// - 18 MB total
-// =======================================================
-
 const MAX_IMAGES = 2;
 const MAX_VIDEOS = 1;
 const MAX_FILES = MAX_IMAGES + MAX_VIDEOS;
-
-const MAX_IMAGE_SIZE = 4 * 1024 * 1024; // 4 MB per image
-const MAX_VIDEO_SIZE = 10 * 1024 * 1024; // 10 MB per video
-
-const MAX_TOTAL_UPLOAD_SIZE = 18 * 1024 * 1024; // 18 MB total
-
-const ALLOWED_MIME_TYPES = [
-  "image/jpeg",
-  "image/png",
-  "image/webp",
-  "video/mp4",
-  "video/quicktime",
-  "video/webm",
-];
+const MAX_TOTAL_UPLOAD_SIZE = MAX_IMAGES * MAX_PHOTO_BYTES + MAX_VIDEO_BYTES;
 
 // =======================================================
 // STYLE CONSTANTS
@@ -178,6 +156,7 @@ export default function HODCreateTicket() {
   });
 
   const [files, setFiles] = useState([]);
+  const [preparingMedia, setPreparingMedia] = useState(false);
   const [previews, setPreviews] = useState([]);
   const [draftPrompt, setDraftPrompt] = useState(false);
 const [draftChecked, setDraftChecked] = useState(false);
@@ -409,76 +388,33 @@ useEffect(() => {
   // FILE HANDLING
   // =====================================================
 
-  const handleFiles = (event) => {
+  const handleFiles = async (event) => {
     const selected = Array.from(event.target.files || []);
-
-    // Allow the same file to be selected again later.
     event.target.value = "";
-
-    if (!selected.length) return;
+    if (!selected.length || preparingMedia || submitting) return;
 
     setError("");
-
-    const currentFiles = [...files];
-    const validFiles = [...currentFiles];
-
-    for (const file of selected) {
-      if (!ALLOWED_MIME_TYPES.includes(file.type)) {
-        setError(
-          `"${file.name}" is unsupported. Use JPG, PNG, WEBP, MP4, MOV or WEBM.`
-        );
-        return;
+    setPreparingMedia(true);
+    const prepared = [...files];
+    try {
+      for (const file of selected) {
+        const photo = PHOTO_TYPES.includes(file.type);
+        const count = prepared.filter(item => PHOTO_TYPES.includes(item.type) === photo).length;
+        if (count >= (photo ? MAX_IMAGES : MAX_VIDEOS)) {
+          throw new Error(photo ? "You can attach up to 2 photos." : "You can attach up to 1 video.");
+        }
+        prepared.push(await (photo ? prepareEvidencePhoto(file) : validateEvidenceVideo(file)));
       }
-
-      const isVideo = file.type.startsWith("video/");
-      const isImage = file.type.startsWith("image/");
-
-      if (!isVideo && !isImage) {
-        setError(`"${file.name}" is not a supported image or video.`);
-        return;
-      }
-
-      const maximumSize = isVideo ? MAX_VIDEO_SIZE : MAX_IMAGE_SIZE;
-
-      if (file.size > maximumSize) {
-        setError(
-          `"${file.name}" exceeds the ${isVideo ? "10 MB video" : "4 MB image"} limit.`
-        );
-        return;
-      }
-
-      const imageCount = validFiles.filter((f) => f.type.startsWith("image/")).length;
-
-      const videoCountNow = validFiles.filter((f) => f.type.startsWith("video/")).length;
-
-      if (isImage && imageCount >= MAX_IMAGES) {
-        setError("You can attach a maximum of 2 photos.");
-        return;
-      }
-
-      if (isVideo && videoCountNow >= MAX_VIDEOS) {
-        setError("You can attach a maximum of 1 video.");
-        return;
-      }
-
-      const currentTotal = validFiles.reduce((sum, f) => sum + f.size, 0);
-
-      if (currentTotal + file.size > MAX_TOTAL_UPLOAD_SIZE) {
-        setError("The total attachment size cannot exceed 18 MB.");
-        return;
-      }
-
-      validFiles.push(file);
+    } catch (error) {
+      setError(error.message);
+    } finally {
+      setFiles(prepared);
+      setPreparingMedia(false);
     }
-
-    setFiles(validFiles);
   };
 
-  // =====================================================
-  // REMOVE FILE
-  // =====================================================
-
   const removeFile = (index) => {
+    if (preparingMedia || submitting) return;
     setFiles((current) => current.filter((_, i) => i !== index));
 
     setError("");
@@ -527,42 +463,9 @@ useEffect(() => {
     }
 
     // ---------------------------------------------------
-    // Final media safety validation
-    // ---------------------------------------------------
-
-    const imageCount = files.filter((file) => file.type.startsWith("image/")).length;
-
-    const videoCountNow = files.filter((file) => file.type.startsWith("video/")).length;
-
-    if (imageCount > MAX_IMAGES) {
-      return "You can attach a maximum of 2 photos.";
-    }
-
-    if (videoCountNow > MAX_VIDEOS) {
-      return "You can attach a maximum of 1 video.";
-    }
-
-    if (files.length > MAX_FILES) {
-      return "You can attach a maximum of 3 files.";
-    }
-
-    if (selectedFileSize > MAX_TOTAL_UPLOAD_SIZE) {
-      return "The total attachment size cannot exceed 18 MB.";
-    }
-
-    for (const file of files) {
-      if (!ALLOWED_MIME_TYPES.includes(file.type)) {
-        return `"${file.name}" is not a supported file type.`;
-      }
-
-      const isVideo = file.type.startsWith("video/");
-      const maximumSize = isVideo ? MAX_VIDEO_SIZE : MAX_IMAGE_SIZE;
-
-      if (file.size > maximumSize) {
-        return `"${file.name}" exceeds the maximum allowed ${
-          isVideo ? "video (10 MB)" : "image (4 MB)"
-        } size.`;
-      }
+    // Apply count limits to media recovered from a draft too.
+    if (photoCount > MAX_IMAGES || videoCount > MAX_VIDEOS || files.length > MAX_FILES) {
+      return "You can attach up to 2 photos and 1 video.";
     }
 
     return "";
@@ -574,7 +477,7 @@ useEffect(() => {
 
   const submit = async (event) => {
     event.preventDefault();
-    if (submitting) return;
+    if (submitting || preparingMedia) return;
     setError("");
 
     const validationError = validate();
@@ -688,11 +591,20 @@ useEffect(() => {
         };
         let data = payload;
         if (files.length > 0) {
+          const uploadFiles = [];
+          try {
+            for (const file of files) {
+              uploadFiles.push(await (PHOTO_TYPES.includes(file.type) ? prepareEvidencePhoto(file) : validateEvidenceVideo(file)));
+            }
+          } catch (mediaError) {
+            setError(mediaError.message);
+            return;
+          }
           data = new FormData();
           for (const [field, value] of Object.entries(payload)) {
             data.append(field, typeof value === "object" ? JSON.stringify(value) : value);
           }
-          files.forEach(file => data.append("images", file));
+          uploadFiles.forEach(file => data.append("images", file));
         }
 
         // Persist the same reference if the app closes while a request is in flight.
@@ -1205,14 +1117,16 @@ useEffect(() => {
 
           <Section title="Evidence" icon={Paperclip} chip="bg-emerald-100 text-emerald-600">
 
-            {!isEditMode && (
-  <p className="text-[11px] text-[#8b8aa5]" role="status">
-    {draftSaving ? "Saving draft…" : "Draft recovery enabled"}
-  </p>
-)}
+            {isEditMode ? (
+              <p className="text-xs text-slate-600">Existing evidence stays with the complaint. You can review it on the ticket details page.</p>
+            ) : (
+              <>
+            <p className="text-[11px] text-[#8b8aa5]" role="status">
+              {draftSaving ? "Saving draft…" : "Draft recovery enabled"}
+            </p>
 
             <p className="-mt-2 text-xs text-[#8b8aa5]">
-              Up to 2 photos (4 MB each) and 1 video (10 MB) · 18 MB total
+              Up to 2 photos (1 MB each) and 1 video (3 MB, 15 seconds) · 5 MB total
             </p>
 
             <div className="grid grid-cols-3 gap-2.5">
@@ -1227,6 +1141,7 @@ useEffect(() => {
                   hidden
                   multiple
                   accept="image/jpeg,image/png,image/webp,video/mp4,video/quicktime,video/webm"
+                  disabled={preparingMedia || submitting}
                   onChange={handleFiles}
                 />
               </label>
@@ -1242,6 +1157,7 @@ useEffect(() => {
                   hidden
                   accept="image/*"
                   capture="environment"
+                  disabled={preparingMedia || submitting}
                   onChange={handleFiles}
                 />
               </label>
@@ -1257,10 +1173,13 @@ useEffect(() => {
                   hidden
                   accept="video/*"
                   capture="environment"
+                  disabled={preparingMedia || submitting}
                   onChange={handleFiles}
                 />
               </label>
             </div>
+
+            {preparingMedia && <p role="status" className="text-xs text-slate-600">Preparing attachments…</p>}
 
             {files.length === 0 ? (
               <div className="flex flex-col items-center rounded-2xl border-2 border-dashed border-[#ddd6f0] px-4 py-6 text-center">
@@ -1353,11 +1272,13 @@ useEffect(() => {
                       Video {videoCount}/{MAX_VIDEOS}
                     </span>
                     <span className="ml-auto font-semibold tabular-nums">
-                      {formatMB(selectedFileSize)} MB / 18 MB
+                      {formatMB(selectedFileSize)} MB / 5 MB
                     </span>
                   </div>
                 </div>
               </div>
+            )}
+              </>
             )}
           </Section>
         </form>
@@ -1405,7 +1326,7 @@ useEffect(() => {
           <button
             type="submit"
             form="ticket-form"
-            disabled={submitting || loadingTicket}
+            disabled={submitting || preparingMedia || loadingTicket}
             className="inline-flex h-12 min-w-0 flex-1 items-center justify-center gap-2 rounded-full bg-gradient-to-r from-[#7438f0] to-[#9b6bff] px-4 text-sm font-bold text-white shadow-lg shadow-violet-500/35 active:scale-[0.98] disabled:opacity-50"
           >
             {submitting ? (

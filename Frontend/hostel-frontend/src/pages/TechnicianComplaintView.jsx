@@ -30,6 +30,7 @@ import {
   XCircle,
 } from "lucide-react";
 import api from "../services/api";
+import { prepareEvidencePhoto } from "../services/evidenceMedia";
 import { apiBaseUrl } from "../services/apiBase";
 import { toast } from "react-toastify";
 import { getSocket } from "../services/socket";
@@ -347,6 +348,7 @@ function TechnicianComplaintView() {
 
   const [solutionSummary, setSolutionSummary] = useState("");
   const [repairFiles, setRepairFiles] = useState([]);
+  const [preparingRepairMedia, setPreparingRepairMedia] = useState(false);
 
   const [draftPrompt, setDraftPrompt] = useState(false);
   const [draftData, setDraftData] = useState(null);
@@ -473,6 +475,7 @@ function TechnicianComplaintView() {
   };
 
   const evidence = useMemo(() => getEvidence(complaint), [complaint]);
+  const repairPhotoSlots = complaint?.repairPhotoSlots ?? Math.max(0, 2 - evidence.length);
 
   const originalAttachments = useMemo(
     () => getOriginalAttachments(complaint),
@@ -646,9 +649,13 @@ function TechnicianComplaintView() {
 
         formData.append("remark", summary);
 
-        repairFiles.forEach((file) => {
-          formData.append("repairImages", file);
-        });
+        if (repairFiles.length > repairPhotoSlots) {
+          toast.error("Remove extra selected photos and try again. Previously saved evidence will be kept.");
+          return;
+        }
+        for (const file of repairFiles) {
+          formData.append("repairImages", await prepareEvidencePhoto(file));
+        }
 
         const response = await api.patch(`/complaints/${id}/status`, formData);
 
@@ -691,51 +698,27 @@ function TechnicianComplaintView() {
     }
   };
 
-  const handleRepairFiles = (event) => {
+  const handleRepairFiles = async (event) => {
     const selected = Array.from(event.target.files || []);
-    if (!selected.length) return;
-
-    const allowedTypes = new Set([
-      "image/jpeg", "image/png", "image/webp",
-      "video/mp4", "video/quicktime", "video/webm",
-    ]);
-    const MAX_TOTAL_BYTES = 15 * 1024 * 1024;
-    const nextFiles = [...repairFiles];
-
-    for (const file of selected) {
-      if (!allowedTypes.has(file.type)) {
-        toast.error(`${file.name}: use JPG, PNG, WebP, MP4, MOV, or WebM.`);
-        continue;
-      }
-      const duplicate = nextFiles.some((existing) =>
-        existing.name === file.name && existing.size === file.size &&
-        existing.lastModified === file.lastModified
-      );
-      if (duplicate) continue;
-
-      const isVideo = file.type.startsWith("video/");
-      const videoCount = nextFiles.filter((item) => item.type.startsWith("video/")).length;
-      const imageCount = nextFiles.filter((item) => item.type.startsWith("image/")).length;
-      if (isVideo && videoCount >= 1) {
-        toast.error("You can select only 1 video.");
-        continue;
-      }
-      if (!isVideo && imageCount >= 2) {
-        toast.error("You can select only 2 photos.");
-        continue;
-      }
-      const totalBytes = nextFiles.reduce((sum, item) => sum + item.size, 0) + file.size;
-      if (totalBytes > MAX_TOTAL_BYTES) {
-        toast.error("All selected evidence must fit within 15 MB combined.");
-        continue;
-      }
-      nextFiles.push(file);
-    }
-
-    setRepairFiles(nextFiles);
     event.target.value = "";
-  };
+    if (!selected.length || preparingRepairMedia || actionLoading) return;
 
+    setPreparingRepairMedia(true);
+    const prepared = [...repairFiles];
+    try {
+      for (const file of selected) {
+        const photo = await prepareEvidencePhoto(file);
+        if (prepared.some(item => item.name === photo.name && item.size === photo.size && item.lastModified === photo.lastModified)) continue;
+        if (prepared.length >= repairPhotoSlots) throw new Error("This ticket can hold up to 2 repair photos total.");
+        prepared.push(photo);
+      }
+    } catch (error) {
+      toast.error(error.message);
+    } finally {
+      setRepairFiles(prepared);
+      setPreparingRepairMedia(false);
+    }
+  };
 
   const timelineEvents = useMemo(() => {
     if (!complaint) {
@@ -1285,7 +1268,7 @@ function TechnicianComplaintView() {
                 <motion.section {...rise(0.15)} className={CARD}>
                   <SectionHead
                     kicker="Resolution evidence"
-                    title="Photos & videos"
+                    title="Repair photos"
                     sub="Upload proof of the completed repair."
                     icon={<Upload size={19} />}
                     tone="violet"
@@ -1300,35 +1283,29 @@ function TechnicianComplaintView() {
                             accept="image/jpeg,image/png,image/webp"
                             multiple
                             capture="environment"
+                            disabled={preparingRepairMedia || actionLoading || repairFiles.length >= repairPhotoSlots}
                             onChange={handleRepairFiles}
                             className="hidden"
                           />
                           <ImageIcon size={17} /> Take photo
                         </label>
-                        <label className="group flex cursor-pointer items-center justify-center gap-2 rounded-2xl border border-violet-200 bg-violet-50 px-3 py-3.5 text-center text-[12px] font-bold text-violet-700 transition hover:-translate-y-0.5 hover:bg-violet-100 active:scale-[0.98]">
-                          <input
-                            type="file"
-                            accept="video/mp4,video/quicktime,video/webm"
-                            capture="environment"
-                            onChange={handleRepairFiles}
-                            className="hidden"
-                          />
-                          <Video size={17} /> Record video
-                        </label>
                         <label className="flex cursor-pointer items-center justify-center gap-2 rounded-2xl border-2 border-dashed border-slate-300 bg-white px-3 py-4 text-center text-[12px] font-bold text-slate-700 transition hover:border-violet-400 hover:bg-violet-50 active:scale-[0.99] sm:col-span-2">
                           <input
                             type="file"
-                            accept="image/jpeg,image/png,image/webp,video/mp4,video/quicktime,video/webm"
+                            accept="image/jpeg,image/png,image/webp"
                             multiple
+                            disabled={preparingRepairMedia || actionLoading || repairFiles.length >= repairPhotoSlots}
                             onChange={handleRepairFiles}
                             className="hidden"
                           />
-                          <Upload size={17} /> Attach photos / videos from files
+                          <Upload size={17} /> Choose photos
                         </label>
                       </div>
                       <p className="mt-2 text-[10.5px] leading-relaxed text-slate-500">
-                        Use Take photo or Record video for direct capture, or attach existing media from your device. Maximum 2 photos + 1 video · 15 MB combined. Direct capture availability depends on your device and browser.
+                        Up to 2 repair photos per ticket, 1 MB each. {repairPhotoSlots === 0 ? "This ticket has reached its evidence limit." : ""}
                       </p>
+
+                      {preparingRepairMedia && <p className="text-xs text-slate-600" role="status">Preparing photos…</p>}
 
                       <AnimatePresence initial={false}>
                         {repairFiles.length > 0 && (
@@ -1370,6 +1347,7 @@ function TechnicianComplaintView() {
                                           )
                                         }
                                         aria-label="Remove file"
+                                        disabled={preparingRepairMedia || actionLoading}
                                         className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-slate-200 bg-white text-slate-400 transition hover:border-red-200 hover:text-red-500"
                                       >
                                         <X size={13} />
@@ -1491,7 +1469,7 @@ function TechnicianComplaintView() {
                   <button
                     type="button"
                     onClick={() => performAction("submit")}
-                    disabled={actionLoading || solutionSummary.trim().length < 10}
+                    disabled={actionLoading || preparingRepairMedia || solutionSummary.trim().length < 10}
                     className="tk-shine relative mt-4 flex w-full items-center justify-center gap-2 overflow-hidden rounded-2xl bg-gradient-to-r from-emerald-500 to-emerald-600 py-4 text-[13.5px] font-extrabold text-white shadow-lg shadow-emerald-600/25 transition active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-50 disabled:shadow-none"
                   >
                     {actionLoading ? (

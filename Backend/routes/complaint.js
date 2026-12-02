@@ -4,7 +4,8 @@ const router = express.Router();
 router.use((_req, res, next) => { res.set("Cache-Control", "private, no-store"); next(); });
 
 const auth = require("../middleware/auth");
-const upload = require("../middleware/upload");
+const { complaintEvidence, repairEvidence } = require("../middleware/upload");
+const { repairPhotoSlots } = require("../utils/evidenceLimits");
 const controller = require("../controllers/complaintController");
 const Complaint = require("../models/complaint");
 const mongoose = require("mongoose");
@@ -14,11 +15,12 @@ const { getMonthlyComplaintReport } = require("../services/monthlyComplaintRepor
 
 async function requireResolutionUploadAccess(req, res, next) {
   if (!mongoose.isValidObjectId(req.params.id)) return res.status(400).json({ message: "Invalid ticket ID" });
-  const allowed = await Complaint.exists({
+  const ticket = await Complaint.findOne({
     _id: req.params.id, assignedTechnician: req.user.id, isDeleted: { $ne: true },
     status: { $in: resolutionUploadStatuses },
-  });
-  if (!allowed) return res.status(409).json({ message: "This ticket is unavailable for repair." });
+  }).select("resolutionAttachments repairImages").lean();
+  if (!ticket) return res.status(409).json({ message: "This ticket is unavailable for repair." });
+  req.repairPhotoSlots = repairPhotoSlots(ticket);
   next();
 }
 
@@ -36,35 +38,6 @@ const requireAdminPermission = (permission) => (req, res, next) => {
 };
 
 // =======================================================
-// UPLOAD HANDLERS
-// =======================================================
-
-const handleUpload = (req, res, next) => {
-  upload.array("images", 10)(req, res, (err) => {
-    if (err) {
-      return res.status(400).json({
-        message: err.message || "File upload failed",
-      });
-    }
-
-    next();
-  });
-};
-
-const handleResolutionUpload = (req, res, next) => {
-  upload.array("repairImages", 10)(req, res, (err) => {
-    if (err) {
-      return res.status(400).json({
-        message:
-          err.message || "Resolution file upload failed",
-      });
-    }
-
-    next();
-  });
-};
-
-// =======================================================
 // HOD ROUTES
 // =======================================================
 
@@ -75,8 +48,7 @@ router.post(
     requireDepartment: true,
   }),
   controller.resumeComplaintSubmission,
-  handleUpload,
-  controller.createComplaint
+  complaintEvidence(controller.createComplaint)
 );
 
 router.get("/submissions/:key", auth(["HOD"], { requireDepartment: true }), controller.getComplaintSubmission);
@@ -250,8 +222,7 @@ router.patch(
   "/:id/status",
   auth(["Technician"]),
   requireResolutionUploadAccess,
-  handleResolutionUpload,
-  controller.updateComplaintStatus
+  repairEvidence(controller.updateComplaintStatus)
 );
 
 // Upload resolution evidence
@@ -259,8 +230,7 @@ router.post(
   "/:id/repair-image",
   auth(["Technician"]),
   requireResolutionUploadAccess,
-  handleResolutionUpload,
-  controller.uploadRepairImage
+  repairEvidence(controller.uploadRepairImage)
 );
 
 // Similar previous tickets
