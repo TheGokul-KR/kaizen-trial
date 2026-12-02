@@ -1,7 +1,9 @@
 import { ArrowUpRight, Building2, Lock, Wrench } from "lucide-react";
+import { useEffect } from "react";
 import { useNavigate } from "react-router-dom";
 import BrandBar from "../components/BrandBar";
 import { KaizenMarkSvg } from "../components/KaizenLogo";
+import { preloadDashboardPage } from "../services/dashboardPageLoaders";
 
 const portals = [
   { Icon: Building2, label: "HOD / Authority", description: "Report and review repairs" },
@@ -12,6 +14,12 @@ const portals = [
 export default function WelcomePage() {
   const navigate = useNavigate();
   const signIn = () => navigate("/login");
+
+  useEffect(() => {
+    if (!window.requestIdleCallback) return;
+    const task = window.requestIdleCallback(() => preloadDashboardPage("/login"), { timeout: 1200 });
+    return () => window.cancelIdleCallback(task);
+  }, []);
 
   return (
     <div className="min-h-dvh bg-[#edf2e8] px-4 py-5 font-sans text-[#132e24] sm:px-7 lg:px-12">

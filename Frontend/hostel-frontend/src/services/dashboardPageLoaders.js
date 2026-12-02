@@ -1,4 +1,5 @@
 export const dashboardPageLoaders = {
+  "/login": () => import("../pages/Login"),
   "/admin/administrators": () => import("../pages/AdminAdministratorRegistry"),
   "/admin/complaints": () => import("../pages/AdminComplaints"),
   "/admin/complaints/:id": () => import("../pages/AdminComplaintDetail"),

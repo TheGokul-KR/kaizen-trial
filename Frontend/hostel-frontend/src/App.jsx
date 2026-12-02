@@ -16,7 +16,7 @@ import { ToastContainer } from "react-toastify";
 
 // Lazy-load pages so they are downloaded when needed
 const Settings = lazy(dashboardPageLoaders["/settings"]);
-const Login = lazy(() => import("./pages/Login"));
+const Login = lazy(dashboardPageLoaders["/login"]);
 const ForgotPassword = lazy(() => import("./pages/ForgotPassword"));
 const ResetPassword = lazy(() => import("./pages/ResetPassword"));
 const WelcomePage = lazy(() => import("./pages/WelcomePage"));
