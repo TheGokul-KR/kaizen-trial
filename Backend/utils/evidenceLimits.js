@@ -17,9 +17,11 @@ const videoFormats = {
 const invalidVideo = "This video couldn’t be read. Choose a playable MP4, MOV, or WebM clip.";
 
 function repairPhotoSlots(ticket) {
-  const files = [...(ticket.resolutionAttachments || []), ...(ticket.repairImages || [])];
+  const legacy = ticket.repairImages ?? ticket.get?.("repairImages");
+  const files = [...(ticket.resolutionAttachments || []), ...(Array.isArray(legacy) ? legacy : [])];
   const unique = new Map();
   for (const file of files) {
+    if (!file) continue;
     const key = typeof file === "string" ? file : file.url || file.path || file.publicId || file._id;
     unique.set(key ? String(key) : Symbol(), file);
   }
