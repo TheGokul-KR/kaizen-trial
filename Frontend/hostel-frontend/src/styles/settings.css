@@ -287,8 +287,8 @@
 
 .ks-block { margin-top: 1.25rem; }
 .ks-block > h3 { margin-bottom: .5rem; font-size: .9375rem; font-weight: 800; }
-.ks-stages, .ks-team { display: grid; grid-template-columns: repeat(2, minmax(0,1fr)); gap: .5rem; }
-.ks-stages li, .ks-team li {
+.ks-stages { display: grid; grid-template-columns: repeat(2, minmax(0,1fr)); gap: .5rem; }
+.ks-stages li {
   display: flex;
   align-items: center;
   gap: .5rem;
@@ -326,10 +326,6 @@
 .ks-contact a { display: inline-flex; gap: .375rem; align-items: center; color: var(--ks-accent-deep); font-size: .875rem; font-weight: 750; text-decoration: underline; }
 .ks-about-brand { padding: .875rem; border-radius: .875rem; background: var(--ks-tint); }
 .ks-about-brand > p { margin-top: .75rem; color: var(--ks-muted); font-size: .875rem; line-height: 1.55; }
-.ks-institute { display: flex; gap: .5rem; align-items: flex-start; font-weight: 700; }
-.ks-institute svg { flex: none; margin-top: .125rem; color: var(--ks-accent-deep); }
-.ks-team li { align-items: flex-start; }
-.ks-team .ks-avatar { width: 1.875rem; height: 1.875rem; border-radius: .5rem; font-size: .75rem; }
 
 .ks-dialog {
   max-width: min(26rem, calc(100% - 1.75rem));

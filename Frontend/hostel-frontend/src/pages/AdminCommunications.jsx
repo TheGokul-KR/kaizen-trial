@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { toast } from "react-toastify";
 import api from "../services/api";
+import ProjectCredits from "../components/ProjectCredits";
 
 const AdminCommunications = () => {
   const [messages, setMessages] = useState([]);
@@ -866,21 +867,9 @@ const AdminCommunications = () => {
           </div>
         )}
 
-        {/* FOOTER */}
-
-        <div
-          style={{
-            textAlign: "center",
-            marginTop: "30px",
-            color: "#9ca3af",
-            fontSize: "12px",
-          }}
-        >
-          Developed by Gokul Krishna K.R, Muhammed
-          Faris E.M, Nikhil Krishnan B, Nidha T.N
-          <br />
-          Department of CSE | 2023–2027
-        </div>
+        <footer className="mt-8">
+          <ProjectCredits variant="compact" />
+        </footer>
       </div>
     </div>
   );

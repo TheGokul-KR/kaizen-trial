@@ -3,6 +3,7 @@ import { useEffect } from "react";
 import { useNavigate } from "react-router-dom";
 import BrandBar from "../components/BrandBar";
 import { KaizenMarkSvg } from "../components/KaizenLogo";
+import ProjectCredits from "../components/ProjectCredits";
 import { preloadDashboardPage } from "../services/dashboardPageLoaders";
 
 const portals = [
@@ -63,9 +64,8 @@ export default function WelcomePage() {
           </section>
         </main>
 
-        <footer className="mt-5 flex flex-wrap items-center justify-between gap-2 border-t border-[#d6e0d1] py-3 text-xs leading-relaxed text-[#486357]">
-          <span>IIET · Department of Computer Science &amp; Engineering</span>
-          <span>Gokul Krishna K.R · Nikhil Krishnan B · Nidha T.N · Muhammed Faris E.M</span>
+        <footer className="mt-5 pb-[env(safe-area-inset-bottom)]">
+          <ProjectCredits />
         </footer>
       </div>
     </div>

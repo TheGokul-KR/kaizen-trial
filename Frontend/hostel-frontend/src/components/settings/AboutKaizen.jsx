@@ -1,6 +1,7 @@
-import { Bell, Building2, ClipboardList, Info, ShieldCheck, Wrench } from "lucide-react";
+import { Bell, ClipboardList, Info, ShieldCheck, Wrench } from "lucide-react";
 import KaizenLogo from "../KaizenLogo";
-import { CopyAction, SectionHeader, getInitials } from "./settingsKit";
+import ProjectCredits from "../ProjectCredits";
+import { CopyAction, SectionHeader } from "./settingsKit";
 
 const features = [
   [ClipboardList, "Maintenance tracking", "Follow each ticket from the first report to final closure."],
@@ -8,7 +9,6 @@ const features = [
   [Bell, "Status updates", "See ticket progress and get alerts where supported."],
   [ShieldCheck, "Role-based access", "Dashboard actions follow your role and assigned permissions."],
 ];
-const developers = ["Gokul Krishna K.R", "Nikhil Krishnan B", "Nidha T.N", "Muhammed Faris E.M"];
 const launcherVersion = navigator.userAgent.match(/\bKaizenAndroid\/(\d+(?:\.\d+)*)/)?.[1];
 
 export default function AboutKaizen() {
@@ -18,8 +18,8 @@ export default function AboutKaizen() {
       <div className="ks-about-brand">
         <KaizenLogo tone="light" size={44} withText tagline className="ks-brand" />
         <p>Department heads report issues, administrators assign the work, and technicians submit repairs for review.</p>
-        <p className="ks-institute"><Building2 size={17} aria-hidden="true" /> Indira Gandhi Institute of Engineering and Technology</p>
       </div>
+      <ProjectCredits variant="about" heading="h3" />
       {launcherVersion && (
         <div className="ks-block ks-rows">
           <div className="ks-row">
@@ -39,14 +39,6 @@ export default function AboutKaizen() {
               <span className="ks-icon"><Icon size={18} aria-hidden="true" /></span>
               <div className="ks-row-body"><h4>{title}</h4><p>{description}</p></div>
             </li>
-          ))}
-        </ul>
-      </div>
-      <div className="ks-block">
-        <h3>Built by</h3>
-        <ul className="ks-team">
-          {developers.map((name) => (
-            <li key={name}><span className="ks-avatar" aria-hidden="true">{getInitials(name)}</span>{name}</li>
           ))}
         </ul>
       </div>

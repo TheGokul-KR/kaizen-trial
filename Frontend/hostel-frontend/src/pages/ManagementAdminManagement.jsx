@@ -21,6 +21,7 @@ import {
 import { useNavigate } from "react-router-dom";
 import { toast } from "react-toastify";
 import api from "../services/api";
+import ProjectCredits from "../components/ProjectCredits";
 
 const emptyForm = {
   name: "",
@@ -643,11 +644,8 @@ export default function ManagementAdminManagement() {
           )}
         </div>
 
-        <footer className="mt-8 border-t border-teal-200/60 pt-5 text-center">
-          <p className="text-[10px] font-bold uppercase tracking-wider text-slate-400">
-            Developed by Gokul Krishna K.R, Muhammed Faris E.M, Nikhil Krishnan
-            B, Nidha T.N — Department of CSE | 2023–2027
-          </p>
+        <footer className="mt-8">
+          <ProjectCredits variant="compact" />
         </footer>
       </main>
 
