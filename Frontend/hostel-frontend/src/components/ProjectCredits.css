@@ -126,3 +126,40 @@
     align-items: center;
   }
 }
+
+@media (max-width: 63.999rem) {
+  .project-credits[data-variant="welcome"] .project-credits-layout {
+    gap: .625rem;
+    padding: .875rem 1rem;
+    border-radius: 1.125rem;
+  }
+
+  .project-credits[data-variant="welcome"] .project-credits-title {
+    font-size: .9375rem;
+    margin-top: .25rem;
+  }
+
+  .project-credits[data-variant="welcome"] .project-credits-department {
+    font-size: .75rem;
+    margin-top: .25rem;
+  }
+
+  .project-credits[data-variant="welcome"] .project-credits-team {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 0 .625rem;
+  }
+
+  .project-credits[data-variant="welcome"] .project-credits-team li {
+    min-height: 2.125rem;
+    padding: .375rem 0;
+    border-top: 1px solid var(--credits-line);
+    border-radius: 0;
+    background: transparent;
+    font-size: .75rem;
+    line-height: 1.35;
+  }
+
+  .project-credits[data-variant="welcome"] .project-credits-initials {
+    display: none;
+  }
+}

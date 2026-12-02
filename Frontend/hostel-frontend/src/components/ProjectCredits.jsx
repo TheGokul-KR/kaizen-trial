@@ -7,11 +7,11 @@ const team = [
   { name: "Muhammed Faris E.M", initials: "MF" },
 ];
 
-export default function ProjectCredits({ variant = "full", heading: Heading = "h2", className = "" }) {
+export default function ProjectCredits({ variant = "welcome", heading: Heading = "h2" }) {
   const compact = variant === "compact";
 
   return (
-    <section aria-label="KAIZEN project credits" className={`project-credits ${className}`} data-variant={variant}>
+    <section aria-label="KAIZEN project credits" className="project-credits" data-variant={variant}>
       <div className="project-credits-layout">
         <div className="project-credits-heading">
           <span className="project-credits-institute">IIET</span>
