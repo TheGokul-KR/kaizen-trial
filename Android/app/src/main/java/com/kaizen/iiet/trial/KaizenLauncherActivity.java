@@ -240,7 +240,8 @@ public final class KaizenLauncherActivity extends Activity {
         WebSettings settings = page.getSettings();
         settings.setJavaScriptEnabled(true);
         settings.setDomStorageEnabled(true);
-        settings.setUserAgentString(settings.getUserAgentString() + " KaizenAndroid/1.3.0 KaizenLocalIntro/1");
+        settings.setSupportZoom(false);
+        settings.setUserAgentString(settings.getUserAgentString() + " KaizenAndroid/1.3.1 KaizenLocalIntro/1");
         settings.setAllowFileAccess(false);
         settings.setAllowContentAccess(false);
         settings.setAllowFileAccessFromFileURLs(false);
