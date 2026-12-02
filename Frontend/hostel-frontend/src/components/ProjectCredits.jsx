@@ -10,12 +10,17 @@ const team = [
 export default function ProjectCredits({ variant = "welcome", heading: Heading = "h2" }) {
   if (variant === "footer") {
     return (
-      <footer className="mt-5 flex flex-wrap items-center justify-between gap-2 border-t border-[#d6e0d1] py-3 text-xs leading-relaxed text-[#486357]">
-        <span>IIET · Department of Computer Science &amp; Engineering</span>
-        <span>
-          Developed by{" "}
-          <span className="font-semibold text-[#244d3b]">{team.map(({ name }) => name).join(" · ")}</span>
-        </span>
+      <footer className="project-credits-footer" aria-label="KAIZEN project credits">
+        <div>
+          <p className="project-credits-footer-label">IIET</p>
+          <p className="project-credits-footer-department">Department of Computer Science &amp; Engineering</p>
+        </div>
+        <div className="project-credits-footer-team">
+          <p className="project-credits-footer-label">Developed by</p>
+          <ul className="project-credits-footer-names" aria-label="Developers">
+            {team.map(({ name }) => <li key={name}>{name}</li>)}
+          </ul>
+        </div>
       </footer>
     );
   }
