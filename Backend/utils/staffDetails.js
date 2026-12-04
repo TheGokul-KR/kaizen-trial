@@ -23,7 +23,9 @@ function validateStaffDetails(values, role, existing) {
   } else if (changed("phone") && values.phone !== null && values.phone !== "") {
     if (typeof values.phone !== "string") return "Enter a valid phone number.";
     const phone = values.phone.trim();
-    if (phone && (phone.length > 20 || !/^\+?[\d ().-]+$/.test(phone) || !/^\d{7,15}$/.test(phone.replace(/\D/g, "")))) {
+    if (role === "HOD") {
+      if (phone && !/^\d{1,10}$/.test(phone)) return "Enter a phone number with up to 10 digits.";
+    } else if (phone && (phone.length > 20 || !/^\+?[\d ().-]+$/.test(phone) || !/^\d{7,15}$/.test(phone.replace(/\D/g, "")))) {
       return "Enter a phone number with 7 to 15 digits and up to 20 characters.";
     }
   }

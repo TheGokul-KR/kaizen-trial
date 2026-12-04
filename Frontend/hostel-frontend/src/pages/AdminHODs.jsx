@@ -1,4 +1,3 @@
-import { optionalStaffPhoneHint, optionalStaffPhonePattern } from "../utils/staffDetails";
 import { useEffect, useMemo, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { motion, AnimatePresence } from "framer-motion";
@@ -49,7 +48,6 @@ const emptyForm = {
   department: "",
   facultyId: "",
   academicYear: "",
-  photo: "",
 };
 
 const getHODArray = (data) => {
@@ -369,7 +367,6 @@ useEffect(() => {
       department: hod.department || "",
       facultyId: hod.facultyId || "",
       academicYear: hod.academicYear || "",
-      photo: hod.photo?.url || "",
     });
 
     setMessage("");
@@ -417,37 +414,22 @@ useEffect(() => {
 
     setSubmitting(true);
 
+    const details = {
+      name: form.name.trim(),
+      email: form.email.trim(),
+      phone: form.phone.trim(),
+      department: form.department,
+      facultyId: form.facultyId.trim(),
+      academicYear: form.academicYear.trim(),
+    };
+
     try {
       if (editingHOD) {
-        await api.patch(`/admin/hods/${editingHOD._id}`, {
-          name: form.name.trim(),
-          email: form.email.trim(),
-          phone: form.phone.trim(),
-          department: form.department,
-          facultyId: form.facultyId.trim(),
-          academicYear: form.academicYear.trim(),
-          photo: form.photo.trim()
-            ? {
-                url: form.photo.trim(),
-              }
-            : undefined,
-        });
+        await api.patch(`/admin/hods/${editingHOD._id}`, details);
 
         setMessage("HOD details updated successfully.");
       } else {
-        await api.post("/admin/hods", {
-          name: form.name.trim(),
-          email: form.email.trim(),
-          phone: form.phone.trim(),
-          department: form.department,
-          facultyId: form.facultyId.trim(),
-          academicYear: form.academicYear.trim(),
-          photo: form.photo.trim()
-            ? {
-                url: form.photo.trim(),
-              }
-            : undefined,
-        });
+        await api.post("/admin/hods", details);
 
         setMessage(
           "HOD account created. The activation email has been sent."
@@ -1211,11 +1193,11 @@ const permanentlyDeleteHOD = async (hod) => {
                       onChange={(value) =>
                         updateForm("phone", value)
                       }
-                      placeholder="Phone number"
+                      placeholder="Up to 10 digits"
                       type="tel"
-                      maxLength={20}
-                      pattern={editingHOD && form.phone === (editingHOD.phone || "") ? undefined : optionalStaffPhonePattern}
-                      title={optionalStaffPhoneHint}
+                      maxLength={10}
+                      pattern={editingHOD && form.phone === (editingHOD.phone || "") ? undefined : "[0-9]{1,10}"}
+                      title="Enter up to 10 digits."
                     />
                   </div>
 
@@ -1271,15 +1253,6 @@ const permanentlyDeleteHOD = async (hod) => {
                       maxLength={24}
                     />
                   </div>
-
-                  <Field
-                    label="Photo URL"
-                    value={form.photo}
-                    onChange={(value) =>
-                      updateForm("photo", value)
-                    }
-                    placeholder="Optional image URL"
-                  />
 
                   {error && (
                     <div className="flex items-start gap-3 rounded-2xl bg-red-50 p-4 text-[13px] font-medium text-red-800 ring-1 ring-red-200">

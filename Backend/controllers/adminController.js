@@ -705,7 +705,6 @@ exports.addHOD = async (
       department,
       facultyId,
       academicYear,
-      photo,
     } = req.body;
 
     const validation = validateStaffDetails(req.body, "HOD");
@@ -815,13 +814,6 @@ exports.addHOD = async (
           phone
             ? String(phone).trim()
             : null,
-
-        photo:
-          photo || {
-            url: null,
-            publicId: null,
-            originalName: null,
-          },
 
         isActive: true,
 
@@ -975,7 +967,6 @@ exports.updateHOD = async (
       department,
       facultyId,
       academicYear,
-      photo,
     } = req.body;
 
     const hod =
@@ -1115,10 +1106,6 @@ exports.updateHOD = async (
 
       hod.department =
         normalizedDepartment;
-    }
-
-    if (photo !== undefined) {
-      hod.photo = photo;
     }
 
     await hod.save();
