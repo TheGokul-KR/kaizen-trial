@@ -1,7 +1,7 @@
 const imagekitPackage = require("@imagekit/nodejs");
 const jwt = require("jsonwebtoken");
 const { useTrialMedia, storeTrialMedia, deleteTrialMedia, mediaPath } = require("./trialTicketMedia");
-const { repairPhotoSlots } = require("./evidenceLimits");
+const { resolutionPhotoSlots } = require("./evidenceLimits");
 
 const legacyName = /^[A-Za-z0-9_.-]+\.(?:png|jpe?g|webp|gif|avif|mp4|mov|webm|m4v|pdf)$/i;
 const lifetime = 15 * 60;
@@ -60,7 +60,7 @@ function presentTicket(req, ticket) {
   const result = ticket.toObject ? ticket.toObject() : { ...ticket };
   delete result.submissionKey;
   if (req.user?.role === "Technician") {
-    result.repairPhotoSlots = repairPhotoSlots(result);
+    result.repairPhotoSlots = resolutionPhotoSlots(result);
     delete result.studentDetails;
     delete result.escalationEmailRecipients;
     delete result.technicianHistory;

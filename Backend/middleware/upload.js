@@ -111,7 +111,7 @@ async function saveEvidence(policy, handler, req, res, next) {
   const files = req.files || [];
   if (files.length === 0) return handler(req, res, next);
   if (!policy.videos && files.length > req.repairPhotoSlots) {
-    return res.status(409).json({ message: "This ticket can hold up to 2 repair photos total. You can submit your repair summary with the existing evidence." });
+    return res.status(409).json({ message: "Too many photos for this resolution. Remove extra photos and try again." });
   }
 
   const videoCount = files.filter(file => file.mimetype.startsWith("video/")).length;
@@ -142,10 +142,16 @@ async function saveEvidence(policy, handler, req, res, next) {
       if (res.destroyed) return;
       if (error.code === "INVALID_MEDIA_SIGNATURE") return res.status(400).json({ message: error.message });
       if (error.code === "TRIAL_MEDIA_FULL") {
-        return res.status(507).json({ message: "Trial attachment storage is full. Remove the attachments to save without files, or contact the trial administrator." });
+        const message = policy.videos
+          ? "Trial attachment storage is full. Remove the attachments to save without files, or contact the trial administrator."
+          : "Repair photo storage is full. Contact the administrator and try again.";
+        return res.status(507).json({ message });
       }
       console.error("Ticket attachment storage failed:", error.name);
-      return res.status(503).json({ message: "Could not save the attachments. Try again, or remove them to save without files." });
+      const message = policy.videos
+        ? "Could not save the attachments. Try again, or remove them to save without files."
+        : "Could not save the repair photos. Try submitting the resolution again.";
+      return res.status(503).json({ message });
     }
     if (res.destroyed) return;
     req.files = results.map(result => result.value);

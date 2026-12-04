@@ -307,6 +307,7 @@ function TechnicianComplaintView() {
   const [showEtaModal, setShowEtaModal] = useState(false);
   const [expectedResolutionAt, setExpectedResolutionAt] = useState("");
 
+  const [showResolutionForm, setShowResolutionForm] = useState(false);
   const [solutionSummary, setSolutionSummary] = useState("");
   const [repairFiles, setRepairFiles] = useState([]);
   const [preparingRepairMedia, setPreparingRepairMedia] = useState(false);
@@ -435,17 +436,13 @@ function TechnicianComplaintView() {
   };
 
   const evidence = useMemo(() => getEvidence(complaint), [complaint]);
-  const repairPhotoSlots = complaint?.repairPhotoSlots ?? Math.max(0, 2 - evidence.length);
+  const photoSlots = Math.max(1, complaint?.repairPhotoSlots ?? 2 - evidence.length);
 
   const canStart =
     isAssignedToMe &&
     ["Assigned", "Accepted"].includes(complaint?.status);
 
-  const canUploadEvidence =
-    isAssignedToMe &&
-    ["Assigned", "Accepted", "In Progress", "Resolution Rejected"].includes(
-      complaint?.status
-    );
+  const hasRepairProof = repairFiles.length > 0;
   const canSubmitResolution =
     isAssignedToMe &&
     ["In Progress", "Resolution Rejected"].includes(complaint?.status);
@@ -593,6 +590,11 @@ function TechnicianComplaintView() {
           return;
         }
 
+        if (!hasRepairProof) {
+          toast.error("Add a repair photo before submitting the resolution.");
+          return;
+        }
+
         // Send the summary and selected evidence together.
         const formData = new FormData();
 
@@ -604,8 +606,8 @@ function TechnicianComplaintView() {
 
         formData.append("remark", summary);
 
-        if (repairFiles.length > repairPhotoSlots) {
-          toast.error("Remove extra selected photos and try again. Previously saved evidence will be kept.");
+        if (repairFiles.length > photoSlots) {
+          toast.error("Remove extra selected photos and try again.");
           return;
         }
         for (const file of repairFiles) {
@@ -628,7 +630,10 @@ function TechnicianComplaintView() {
           return;
         }
 
-        showTicketFeedback("submitted", repairFiles.length > 0 ? "The HOD received your resolution and evidence." : undefined);
+        setComplaint(savedTicket);
+        showTicketFeedback("submitted", "The HOD received your resolution and repair proof.");
+        setShowResolutionForm(false);
+        setSolutionSummary("");
 
         // Clear local draft after successful resolution submission.
         setRepairFiles([]);
@@ -656,7 +661,7 @@ function TechnicianComplaintView() {
   const handleRepairFiles = async (event) => {
     const selected = Array.from(event.target.files || []);
     event.target.value = "";
-    if (!selected.length || preparingRepairMedia || actionLoading) return;
+    if (!selected.length || !canSubmitResolution || !showResolutionForm || preparingRepairMedia || actionLoading) return;
 
     setPreparingRepairMedia(true);
     const prepared = [...repairFiles];
@@ -664,7 +669,7 @@ function TechnicianComplaintView() {
       for (const file of selected) {
         const photo = await prepareEvidencePhoto(file);
         if (prepared.some(item => item.name === photo.name && item.size === photo.size && item.lastModified === photo.lastModified)) continue;
-        if (prepared.length >= repairPhotoSlots) throw new Error("This ticket can hold up to 2 repair photos total.");
+        if (prepared.length >= photoSlots) throw new Error("Too many photos for this resolution. Remove extra photos and try again.");
         prepared.push(photo);
       }
     } catch (error) {
@@ -1160,158 +1165,159 @@ function TechnicianComplaintView() {
 
               <TicketEvidence key={complaint._id} ticket={complaint} className={CARD} />
 
-              {/* resolution evidence */}
-              {canUploadEvidence && (
-                <motion.section {...rise(0.15)} className={CARD}>
-                  <SectionHead
-                    kicker="Resolution evidence"
-                    title="Repair photos"
-                    sub="Upload proof of the completed repair."
-                    icon={<Upload size={19} />}
-                    tone="violet"
-                  />
-
-                  <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
-                    <label className="group flex cursor-pointer items-center justify-center gap-2 rounded-2xl border border-violet-200 bg-violet-50 px-3 py-3.5 text-center text-[12px] font-bold text-violet-700 transition hover:-translate-y-0.5 hover:bg-violet-100 active:scale-[0.98]">
-                      <input
-                        type="file"
-                        accept="image/jpeg,image/png,image/webp"
-                        multiple
-                        capture="environment"
-                        disabled={preparingRepairMedia || actionLoading || repairFiles.length >= repairPhotoSlots}
-                        onChange={handleRepairFiles}
-                        className="hidden"
-                      />
-                      <ImageIcon size={17} /> Take photo
-                    </label>
-                    <label className="flex cursor-pointer items-center justify-center gap-2 rounded-2xl border-2 border-dashed border-slate-300 bg-white px-3 py-4 text-center text-[12px] font-bold text-slate-700 transition hover:border-violet-400 hover:bg-violet-50 active:scale-[0.99] sm:col-span-2">
-                      <input
-                        type="file"
-                        accept="image/jpeg,image/png,image/webp"
-                        multiple
-                        disabled={preparingRepairMedia || actionLoading || repairFiles.length >= repairPhotoSlots}
-                        onChange={handleRepairFiles}
-                        className="hidden"
-                      />
-                      <Upload size={17} /> Choose photos
-                    </label>
-                  </div>
-                  <p className="mt-2 text-[10.5px] leading-relaxed text-slate-500">
-                    Up to 2 repair photos per ticket, 1 MB each. {repairPhotoSlots === 0 ? "This ticket has reached its evidence limit." : ""}
-                  </p>
-
-                  {preparingRepairMedia && <p className="text-xs text-slate-600" role="status">Preparing photos…</p>}
-
-                  <AnimatePresence initial={false}>
-                    {repairFiles.length > 0 && (
-                      <motion.div
-                        initial={{ opacity: 0, height: 0 }}
-                        animate={{ opacity: 1, height: "auto" }}
-                        exit={{ opacity: 0, height: 0 }}
-                        className="overflow-hidden"
-                      >
-                        <div className="mt-3">
-                          <p className="mb-2 text-[10.5px] font-bold text-slate-400">
-                            Selected files · {repairFiles.length}
-                          </p>
-
-                          <div className="space-y-1.5">
-                            <AnimatePresence initial={false}>
-                              {repairFiles.map((file, index) => (
-                                <motion.div
-                                  key={`${file.name}-${file.lastModified}`}
-                                  layout
-                                  initial={{ opacity: 0, x: -14 }}
-                                  animate={{ opacity: 1, x: 0 }}
-                                  exit={{ opacity: 0, x: 14 }}
-                                  className="flex items-center justify-between gap-3 rounded-2xl border border-slate-200 bg-slate-50 px-3 py-2.5"
-                                >
-                                  <div className="flex min-w-0 items-center gap-2.5">
-                                    <FilePreview file={file} />
-                                    <div className="min-w-0">
-                                      <p className="truncate text-[12px] font-semibold text-slate-700">{file.name}</p>
-                                      <p className="mt-0.5 text-[10px] text-slate-400">{humanFileSize(file.size)}</p>
-                                    </div>
-                                  </div>
-
-                                  <button
-                                    type="button"
-                                    onClick={() =>
-                                      setRepairFiles((current) =>
-                                        current.filter((_, i) => i !== index)
-                                      )
-                                    }
-                                    aria-label="Remove file"
-                                    disabled={preparingRepairMedia || actionLoading}
-                                    className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-slate-200 bg-white text-slate-400 transition hover:border-red-200 hover:text-red-500"
-                                  >
-                                    <X size={13} />
-                                  </button>
-                                </motion.div>
-                              ))}
-                            </AnimatePresence>
-                          </div>
-                        </div>
-                      </motion.div>
-                    )}
-                  </AnimatePresence>
-
-                </motion.section>
-              )}
-
               {/* resolution submission */}
               {canSubmitResolution && (
                 <motion.section {...rise(0.2)} className={CARD}>
-                  <SectionHead
-                    kicker="Resolution"
-                    title="Submit work"
-                    sub="Describe what was repaired, replaced, adjusted or completed."
-                    icon={<Send size={19} />}
-                    tone="emerald"
-                  />
+                  {!showResolutionForm ? (
+                    <button type="button" onClick={() => setShowResolutionForm(true)}
+                      className="inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-xl bg-emerald-700 px-4 text-sm font-bold text-white hover:bg-emerald-800 sm:w-auto">
+                      <CheckCircle2 size={17} aria-hidden="true" />
+                      Mark repair resolved
+                    </button>
+                  ) : (
+                    <>
+                      <SectionHead
+                        kicker="Resolution"
+                        title="Submit resolution"
+                        sub="Describe the repair and attach proof. The HOD will review it."
+                        icon={<Send size={19} />}
+                        tone="emerald"
+                      />
 
-                  <textarea
-                    value={solutionSummary}
-                    onChange={(event) => setSolutionSummary(event.target.value)}
-                    placeholder="Example: Replaced the damaged switch, checked the wiring, tested the circuit and confirmed normal operation."
-                    rows={6}
-                    maxLength={5000}
-                    className="min-h-[150px] w-full resize-y rounded-2xl border border-slate-200 bg-slate-50 p-4 text-[13px] leading-relaxed text-slate-800 outline-none transition placeholder:text-slate-400 focus:border-teal-400 focus:bg-white focus:ring-4 focus:ring-teal-500/10"
-                  />
+                      <textarea
+                        value={solutionSummary}
+                        onChange={(event) => setSolutionSummary(event.target.value)}
+                        placeholder="Example: Replaced the damaged switch, checked the wiring, tested the circuit and confirmed normal operation."
+                        rows={6}
+                        maxLength={5000}
+                        className="min-h-[150px] w-full resize-y rounded-2xl border border-slate-200 bg-slate-50 p-4 text-[13px] leading-relaxed text-slate-800 outline-none transition placeholder:text-slate-400 focus:border-teal-400 focus:bg-white focus:ring-4 focus:ring-teal-500/10"
+                      />
 
-                  <div className="mt-2.5 h-1 w-full overflow-hidden rounded-full bg-slate-100">
-                    <motion.div
-                      animate={{ width: `${Math.min(summaryLength / 10, 1) * 100}%` }}
-                      transition={{ duration: 0.3 }}
-                      className={`h-full rounded-full ${summaryReady ? "bg-emerald-500" : "bg-amber-400"}`}
-                    />
-                  </div>
+                      <div className="mt-2.5 h-1 w-full overflow-hidden rounded-full bg-slate-100">
+                        <motion.div
+                          animate={{ width: `${Math.min(summaryLength / 10, 1) * 100}%` }}
+                          transition={{ duration: 0.3 }}
+                          className={`h-full rounded-full ${summaryReady ? "bg-emerald-500" : "bg-amber-400"}`}
+                        />
+                      </div>
 
-                  <div className="mt-2 flex items-center justify-between gap-3 text-[10.5px] text-slate-400">
-                    <span className={summaryReady ? "font-semibold text-emerald-600" : ""}>
-                      {summaryReady
-                        ? "Ready to submit"
-                        : "Write at least 10 characters to submit."}
-                    </span>
-                    <span className="tabular-nums">
-                      {draftSaving ? "Saving draft…" : "Draft auto-saved"} ·{" "}
-                      {solutionSummary.length}/5000
-                    </span>
-                  </div>
+                      <div className="mt-2 flex items-center justify-between gap-3 text-[10.5px] text-slate-400">
+                        <span className={summaryReady ? "font-semibold text-emerald-600" : ""}>
+                          {summaryReady
+                            ? "Summary ready"
+                            : "Write at least 10 characters to submit."}
+                        </span>
+                        <span className="tabular-nums">
+                          {draftSaving ? "Saving draft…" : "Draft auto-saved"} ·{" "}
+                          {solutionSummary.length}/5000
+                        </span>
+                      </div>
 
-                  <button
-                    type="button"
-                    onClick={() => performAction("submit")}
-                    disabled={actionLoading || preparingRepairMedia || solutionSummary.trim().length < 10}
-                    className="tk-shine relative mt-4 flex w-full items-center justify-center gap-2 overflow-hidden rounded-2xl bg-gradient-to-r from-emerald-500 to-emerald-600 py-4 text-[13.5px] font-extrabold text-white shadow-lg shadow-emerald-600/25 transition active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-50 disabled:shadow-none"
-                  >
-                    {actionLoading ? (
-                      <BrandLoader compact />
-                    ) : (
-                      <Send size={15} />
-                    )}
-                    {actionLoading ? "Submitting..." : "Submit resolution to HOD"}
-                  </button>
+                      <fieldset className="mt-5 border-t border-slate-100 pt-3">
+                        <legend className="pr-2 text-sm font-bold text-slate-800">Repair photo proof (required)</legend>
+                        <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+                          <label className="flex cursor-pointer items-center justify-center gap-2 rounded-2xl border border-violet-200 bg-violet-50 px-3 py-3.5 text-center text-[12px] font-bold text-violet-700 transition hover:bg-violet-100 focus-within:ring-2 focus-within:ring-violet-500 has-[:disabled]:cursor-not-allowed has-[:disabled]:opacity-50">
+                            <input
+                              type="file"
+                              accept="image/jpeg,image/png,image/webp"
+                              capture="environment"
+                              disabled={preparingRepairMedia || actionLoading || repairFiles.length >= photoSlots}
+                              onChange={handleRepairFiles}
+                              className="sr-only"
+                            />
+                            <ImageIcon size={17} /> Take photo
+                          </label>
+                          <label className="flex cursor-pointer items-center justify-center gap-2 rounded-2xl border-2 border-dashed border-slate-300 bg-white px-3 py-4 text-center text-[12px] font-bold text-slate-700 transition hover:border-violet-400 hover:bg-violet-50 focus-within:ring-2 focus-within:ring-violet-500 has-[:disabled]:cursor-not-allowed has-[:disabled]:opacity-50">
+                            <input
+                              type="file"
+                              accept="image/jpeg,image/png,image/webp"
+                              multiple={photoSlots > 1}
+                              disabled={preparingRepairMedia || actionLoading || repairFiles.length >= photoSlots}
+                              onChange={handleRepairFiles}
+                              className="sr-only"
+                            />
+                            <Upload size={17} /> Choose photos
+                          </label>
+                        </div>
+                        <p className="mt-2 text-[10.5px] leading-relaxed text-slate-500">
+                          {photoSlots === 1 ? "Add one new photo." : "Add one or two new photos."} Up to 1 MB each.
+                        </p>
+
+                        {preparingRepairMedia && <p className="text-xs text-slate-600" role="status">Preparing photos…</p>}
+
+                        <AnimatePresence initial={false}>
+                          {repairFiles.length > 0 && (
+                            <motion.div
+                              initial={{ opacity: 0, height: 0 }}
+                              animate={{ opacity: 1, height: "auto" }}
+                              exit={{ opacity: 0, height: 0 }}
+                              className="overflow-hidden"
+                            >
+                              <div className="mt-3">
+                                <p className="mb-2 text-[10.5px] font-bold text-slate-400">
+                                  Selected files · {repairFiles.length}
+                                </p>
+
+                                <div className="space-y-1.5">
+                                  <AnimatePresence initial={false}>
+                                    {repairFiles.map((file, index) => (
+                                      <motion.div
+                                        key={`${file.name}-${file.lastModified}`}
+                                        layout
+                                        initial={{ opacity: 0, x: -14 }}
+                                        animate={{ opacity: 1, x: 0 }}
+                                        exit={{ opacity: 0, x: 14 }}
+                                        className="flex items-center justify-between gap-3 rounded-2xl border border-slate-200 bg-slate-50 px-3 py-2.5"
+                                      >
+                                        <div className="flex min-w-0 items-center gap-2.5">
+                                          <FilePreview file={file} />
+                                          <div className="min-w-0">
+                                            <p className="truncate text-[12px] font-semibold text-slate-700">{file.name}</p>
+                                            <p className="mt-0.5 text-[10px] text-slate-400">{humanFileSize(file.size)}</p>
+                                          </div>
+                                        </div>
+
+                                        <button
+                                          type="button"
+                                          onClick={() =>
+                                            setRepairFiles((current) =>
+                                              current.filter((_, i) => i !== index)
+                                            )
+                                          }
+                                          aria-label="Remove file"
+                                          disabled={preparingRepairMedia || actionLoading}
+                                          className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-slate-200 bg-white text-slate-400 transition hover:border-red-200 hover:text-red-500"
+                                        >
+                                          <X size={13} />
+                                        </button>
+                                      </motion.div>
+                                    ))}
+                                  </AnimatePresence>
+                                </div>
+                              </div>
+                            </motion.div>
+                          )}
+                        </AnimatePresence>
+                      </fieldset>
+                      <button
+                        type="button"
+                        onClick={() => performAction("submit")}
+                        disabled={actionLoading || preparingRepairMedia || !summaryReady || !hasRepairProof}
+                        className="tk-shine relative mt-4 flex w-full items-center justify-center gap-2 overflow-hidden rounded-2xl bg-gradient-to-r from-emerald-500 to-emerald-600 py-4 text-[13.5px] font-extrabold text-white shadow-lg shadow-emerald-600/25 transition active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-50 disabled:shadow-none"
+                      >
+                        {actionLoading ? (
+                          <BrandLoader compact />
+                        ) : (
+                          <Send size={15} />
+                        )}
+                        {actionLoading ? "Submitting..." : "Submit resolution to HOD"}
+                      </button>
+                      <button type="button" onClick={() => setShowResolutionForm(false)} disabled={actionLoading || preparingRepairMedia}
+                        className="mt-2 min-h-11 w-full rounded-xl text-sm font-semibold text-slate-700 hover:bg-slate-50 disabled:opacity-50">
+                        Back to ticket
+                      </button>
+                    </>
+                  )}
                 </motion.section>
               )}
 
@@ -1445,6 +1451,7 @@ function TechnicianComplaintView() {
                       onClick={() => {
                         setSolutionSummary(draftData.solutionSummary || "");
                         setRepairFiles(draftData.repairFiles || []);
+                        setShowResolutionForm(true);
                         setDraftPrompt(false);
                         setDraftData(null);
                       }}

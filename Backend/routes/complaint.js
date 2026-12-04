@@ -5,11 +5,11 @@ router.use((_req, res, next) => { res.set("Cache-Control", "private, no-store");
 
 const auth = require("../middleware/auth");
 const { complaintEvidence, repairEvidence } = require("../middleware/upload");
-const { repairPhotoSlots } = require("../utils/evidenceLimits");
+const { resolutionPhotoSlots } = require("../utils/evidenceLimits");
 const controller = require("../controllers/complaintController");
 const Complaint = require("../models/complaint");
 const mongoose = require("mongoose");
-const { resolutionUploadStatuses } = require("../utils/ticketWorkflow");
+const { resolutionSubmissionStatuses } = require("../utils/ticketWorkflow");
 const { serveTrialMedia } = require("../utils/trialTicketMedia");
 const { getMonthlyComplaintReport } = require("../services/monthlyComplaintReport");
 
@@ -17,10 +17,10 @@ async function requireResolutionUploadAccess(req, res, next) {
   if (!mongoose.isValidObjectId(req.params.id)) return res.status(400).json({ message: "Invalid ticket ID" });
   const ticket = await Complaint.findOne({
     _id: req.params.id, assignedTechnician: req.user.id, isDeleted: { $ne: true },
-    status: { $in: resolutionUploadStatuses },
+    status: { $in: resolutionSubmissionStatuses },
   }).select("resolutionAttachments repairImages").lean();
   if (!ticket) return res.status(409).json({ message: "This ticket is unavailable for repair." });
-  req.repairPhotoSlots = repairPhotoSlots(ticket);
+  req.repairPhotoSlots = resolutionPhotoSlots(ticket);
   next();
 }
 
@@ -225,12 +225,11 @@ router.patch(
   repairEvidence(controller.updateComplaintStatus)
 );
 
-// Upload resolution evidence
+// Previous clients receive a clear response without uploading any files.
 router.post(
   "/:id/repair-image",
   auth(["Technician"]),
-  requireResolutionUploadAccess,
-  repairEvidence(controller.uploadRepairImage)
+  (_req, res) => res.status(409).json({ message: "Attach repair photos when submitting the resolution to the HOD." })
 );
 
 // Similar previous tickets

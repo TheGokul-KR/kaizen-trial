@@ -29,6 +29,11 @@ function repairPhotoSlots(ticket) {
   return Math.max(0, Math.min(maxRepairPhotos - unique.size, Math.floor((maxRepairPhotos * maxPhotoBytes - currentBytes) / maxPhotoBytes)));
 }
 
+function resolutionPhotoSlots(ticket) {
+  // Keep earlier proof intact and reserve one fresh photo even after repeated rework.
+  return Math.max(1, repairPhotoSlots(ticket));
+}
+
 async function fileError(file, allowVideo) {
   const photo = photoTypes[file.mimetype];
   if (photo?.names?.test(file.originalname)) {
@@ -54,4 +59,4 @@ async function fileError(file, allowVideo) {
   }
 }
 
-module.exports = { fileError, maxPhotoBytes, maxVideoBytes, maxRepairPhotos, repairPhotoSlots };
+module.exports = { fileError, maxPhotoBytes, maxVideoBytes, maxRepairPhotos, resolutionPhotoSlots };

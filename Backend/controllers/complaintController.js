@@ -6,10 +6,10 @@ const User = require("../models/User");
 const { canReadTicket, hodTicketFilter, sameDepartment } = require("../utils/ticketAccess");
 const { emitTicketEvent } = require("../utils/liveEvents");
 const { presentTicket } = require("../utils/ticketMedia");
-const { assignableStatuses, resolutionUploadStatuses } = require("../utils/ticketWorkflow");
+const { assignableStatuses, resolutionSubmissionStatuses } = require("../utils/ticketWorkflow");
 const { withTechnicianWorkload } = require("../utils/technicianWorkload");
 const { notifyTicketAction } = require("../utils/ticketNotifications");
-const { repairPhotoSlots } = require("../utils/evidenceLimits");
+const { resolutionPhotoSlots } = require("../utils/evidenceLimits");
 // =======================================================
 // HELPERS
 // =======================================================
@@ -2209,20 +2209,8 @@ const {
         });
       }
 
-      if (
-        ![
-          "In Progress",
-          "Accepted",
-          "Assigned",
-          "Resolution Rejected",
-        ].includes(
-          ticket.status
-        )
-      ) {
-        return res.status(400).json({
-          message:
-            "Ticket is not currently available for resolution submission",
-        });
+      if (!resolutionSubmissionStatuses.includes(ticket.status)) {
+        return res.status(409).json({ message: "Start work before submitting a resolution." });
       }
 
       if (
@@ -2241,54 +2229,29 @@ const {
         solutionSummary ||
         remark;
 
-      if (
-        !finalSummary?.trim()
-      ) {
-        return res.status(400).json({
-          message:
-            "Resolution summary is required",
-        });
+      if (typeof finalSummary !== "string" || finalSummary.trim().length < 10 || finalSummary.trim().length > 5000) {
+        return res.status(400).json({ message: "Enter a resolution summary of 10 to 5,000 characters." });
       }
-// ================================================
-// SAVE TECHNICIAN RESOLUTION EVIDENCE
-// ================================================
 
-if (
-  Array.isArray(req.files) &&
-  req.files.length > 0
-) {
-  const uploadedFiles =
-    getUploadedAttachments(req.files);
-  if (uploadedFiles.length > repairPhotoSlots(ticket)) {
-    return res.status(409).json({ message: "This ticket already has repair evidence. Submit with the existing evidence or remove extra selected photos." });
-  }
+      const uploadedFiles = getUploadedAttachments(req.files || []);
+      if (uploadedFiles.length !== (req.files || []).length) {
+        return res.status(400).json({ message: "Some repair photos could not be saved. Please try again." });
+      }
 
-  // Never report success if uploaded files
-  // could not be converted into valid attachments.
-  if (
-    uploadedFiles.length !== req.files.length
-  ) {
-    return res.status(400).json({
-      message:
-        "Some evidence files could not be processed. Please try again.",
-    });
-  }
+      const slots = resolutionPhotoSlots(ticket);
+      if (uploadedFiles.length > slots) {
+        return res.status(409).json({ message: "Too many photos for this resolution. Remove extra photos and try again." });
+      }
+      if (!uploadedFiles.length) {
+        return res.status(400).json({ message: "Attach at least one repair photo to submit the resolution." });
+      }
+      ticket.resolutionAttachments.push(...uploadedFiles);
 
-  if (
-    !Array.isArray(ticket.resolutionAttachments)
-  ) {
-    ticket.resolutionAttachments = [];
-  }
-
-  ticket.resolutionAttachments.push(
-    ...uploadedFiles
-  );
-}
       ticket.resolutionSummary =
         finalSummary.trim();
 
       ticket.technicianRemark =
-        remark?.trim() || "";
+        typeof remark === "string" ? remark.trim() : "";
 
 ticket.resolutionSubmittedAt =
   new Date();
@@ -2979,104 +2942,6 @@ exports.deleteComplaint =
   };
 
 // =======================================================
-// UPLOAD RESOLUTION EVIDENCE
-// =======================================================
-
-exports.uploadRepairImage =
-  async (req, res) => {
-    try {
-      const user =
-        await getCurrentUser(req);
-
-      if (
-        !user ||
-        !isTechnician(user)
-      ) {
-        return res.status(403).json({
-          message:
-            "Only technicians can upload resolution evidence",
-        });
-      }
-
-      const ticket =
-        await Complaint.findOne({
-          _id: req.params.id,
-
-          assignedTechnician:
-            user._id,
-
-          isDeleted: {
-            $ne: true,
-          },
-        });
-
-      if (!ticket) {
-        return res.status(404).json({
-          message:
-            "Assigned ticket not found",
-        });
-      }
-
-      if (!resolutionUploadStatuses.includes(ticket.status)) {
-        return res.status(409).json({ message: "Evidence can only be added while the job is open for repair." });
-      }
-
-      if (
-        !Array.isArray(req.files) ||
-        req.files.length === 0
-      ) {
-        return res.status(400).json({
-          message:
-            "No files uploaded",
-        });
-      }
-
-      const uploadedFiles =
-        getUploadedAttachments(
-          req.files
-        );
-      if (uploadedFiles.length > repairPhotoSlots(ticket)) {
-        return res.status(409).json({ message: "This ticket already has the maximum number of repair photos." });
-      }
-
-      ticket.resolutionAttachments.push(
-        ...uploadedFiles
-      );
-
-      addTimelineEvent(
-        ticket,
-        user,
-        "RESOLUTION_ATTACHMENT_UPLOADED",
-        `${uploadedFiles.length} resolution evidence file(s) uploaded`
-      );
-
-      await ticket.save();
-      req.attachmentsSaved = true;
-
-      emitTicketUpdate(
-        req,
-        "complaintUpdated",
-        ticket
-      );
-
-      return res.json(presentTicket(req, ticket));
-    } catch (err) {
-      console.error(
-        "UPLOAD RESOLUTION EVIDENCE ERROR:",
-        err
-      );
-
-      if (err.name === "VersionError") {
-        return res.status(409).json({ message: "This ticket changed while saving. Refresh it and try again." });
-      }
-      return res.status(500).json({
-        message:
-          "Unable to upload resolution evidence",
-      });
-    }
-  };
-
-// =======================================================
 // SIMILAR / PREVIOUS TICKETS
 // =======================================================
 
@@ -3655,9 +3520,6 @@ exports.reopenTicket =
 
 exports.archiveTicket =
   exports.deleteComplaint;
-
-exports.uploadResolutionEvidence =
-  exports.uploadRepairImage;
 
 exports.getSimilarTickets =
   exports.getSimilarComplaints;
