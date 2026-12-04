@@ -66,7 +66,7 @@ function presentTicket(req, ticket) {
     delete result.technicianHistory;
     delete result.adminRemark;
   }
-  for (const key of ["attachments", "resolutionAttachments", "repairImages"]) {
+  for (const key of ["attachments", "images", "resolutionAttachments", "repairImages"]) {
     if (!Array.isArray(result[key])) continue;
     result[key] = result[key].map(file => {
       if (typeof file === "string") return attachmentUrl(req, file);

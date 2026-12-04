@@ -5,6 +5,7 @@ const Complaint = require("../models/complaint");
 const { sendAccountActivationEmail } = require("../utils/mailer");
 const { presentTicket } = require("../utils/ticketMedia");
 const { activeAssignments, withTechnicianWorkload } = require("../utils/technicianWorkload");
+const validateStaffDetails = require("../utils/staffDetails");
 
 const {
   ALL_PERMISSIONS,
@@ -124,12 +125,8 @@ exports.addTechnician = async (req, res) => {
       skills,
     } = req.body;
 
-    if (!techId || !name || !email) {
-      return res.status(400).json({
-        message:
-          "Tech ID, name and email are required",
-      });
-    }
+    const validation = validateStaffDetails(req.body, "Technician");
+    if (validation) return res.status(400).json({ message: validation });
 
     const normalizedTechId =
       String(techId).trim().toUpperCase();
@@ -370,6 +367,9 @@ exports.updateTechnician = async (
           "Technician not found",
       });
     }
+
+    const validation = validateStaffDetails(req.body, "Technician", technician);
+    if (validation) return res.status(400).json({ message: validation });
 
     if (email !== undefined) {
       const normalizedEmail =
@@ -708,17 +708,8 @@ exports.addHOD = async (
       photo,
     } = req.body;
 
-    if (
-      !name ||
-      !email ||
-      !department ||
-      !facultyId
-    ) {
-      return res.status(400).json({
-        message:
-          "Name, email, faculty ID and department are required",
-      });
-    }
+    const validation = validateStaffDetails(req.body, "HOD");
+    if (validation) return res.status(400).json({ message: validation });
 
     const normalizedEmail =
       normalizeEmail(email);
@@ -1000,6 +991,9 @@ exports.updateHOD = async (
           "HOD not found",
       });
     }
+
+    const validation = validateStaffDetails(req.body, "HOD", hod);
+    if (validation) return res.status(400).json({ message: validation });
 
     if (email !== undefined) {
       const normalizedEmail =
@@ -1579,21 +1573,17 @@ exports.addAdministrator = async (req, res) => {
     } = req.body;
 
     // 1. Validate required fields
-    if (!name || !email || !designation || !permissionProfile) {
+    const detailsError = validateStaffDetails(req.body, "Admin");
+    if (detailsError) return res.status(400).json({ message: detailsError });
+    if (!designation || !permissionProfile) {
       return res.status(400).json({
         message:
-          "Name, email, designation, and permission profile are required.",
+          "Designation and permission profile are required.",
       });
     }
 
     const cleanName = String(name).trim();
     const normalizedEmail = normalizeEmail(email);
-
-    if (!cleanName || !normalizedEmail) {
-      return res.status(400).json({
-        message: "A valid name and email are required.",
-      });
-    }
 
     // 2. Validate designation
     const allowedDesignations = [
@@ -1816,7 +1806,10 @@ if (
       permissions,
     } = req.body;
 
-    // Validate required editable fields.
+    const detailsError = validateStaffDetails(req.body, "Admin", administrator);
+    if (detailsError) return res.status(400).json({ message: detailsError });
+
+    // Normalize the editable fields.
     const cleanName =
       name === undefined ? administrator.name : String(name).trim();
 

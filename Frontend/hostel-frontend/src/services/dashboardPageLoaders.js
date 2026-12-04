@@ -9,7 +9,6 @@ export const dashboardPageLoaders = {
   "/hod/tickets/new": () => import("../pages/HODCreateTicket"),
   "/hod/tickets/:id": () => import("../pages/HODTicketDetail"),
   "/technician/complaint/:id": () => import("../pages/TechnicianComplaintView"),
-  "/technician/radar": () => import("../pages/TechnicianRadar"),
 };
 
 export function preloadDashboardPage(path) {

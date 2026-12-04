@@ -990,6 +990,7 @@ if (action === "permanent-delete") {
 
                   <input
                     name="techId"
+                    maxLength={40}
                     value={form.techId}
                     onChange={handleChange}
                     required
@@ -1005,6 +1006,7 @@ if (action === "permanent-delete") {
 
                   <input
                     name="name"
+                    maxLength={100}
                     value={form.name}
                     onChange={handleChange}
                     required
@@ -1021,6 +1023,7 @@ if (action === "permanent-delete") {
                   <input
                     type="email"
                     name="email"
+                    maxLength={254}
                     value={form.email}
                     onChange={handleChange}
                     required

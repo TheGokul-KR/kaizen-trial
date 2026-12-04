@@ -587,15 +587,25 @@ exports.getAllComplaints = async (
     if (typeof issueType === "string" && issueType) filter.issueType = issueType;
     if (typeof floor === "string" && floor) filter["location.floor"] = floor;
 
-    const { overdue, from, to } = req.query;
+    const { overdue, attention, sort, from, to } = req.query;
+    const terminal = ["Completed", "Closed", "Cancelled", "Resolved"];
+    const overdueBefore = new Date();
+    const overdueQuery = { $or: [{ isOverdue: true }, { slaDueAt: { $lt: overdueBefore } }] };
     const startDate = typeof from === "string" && new Date(from);
     const endDate = typeof to === "string" && new Date(to);
     if (Number.isFinite(startDate?.getTime?.())) filter.createdAt = { $gte: startDate };
     if (Number.isFinite(endDate?.getTime?.())) filter.createdAt = { ...filter.createdAt, $lte: endDate };
     if (overdue === "true") {
-      filter.$and = [{
-        status: { $nin: ["Completed", "Closed", "Cancelled"] },
-        $or: [{ isOverdue: true }, { slaDueAt: { $lt: new Date() } }],
+      filter.$and = [{ status: { $nin: terminal }, ...overdueQuery }];
+    }
+    if (attention === "true") {
+      filter.$and = [...(filter.$and || []), {
+        status: { $nin: terminal },
+        $or: [
+          { status: { $in: ["Admin Review", "Ready for Assignment", "Resolution Submitted", "Resolution Rejected", "Returned to HOD"] } },
+          { priority: { $in: ["Critical", "High"] } },
+          overdueQuery,
+        ],
       }];
     }
 
@@ -614,8 +624,33 @@ exports.getAllComplaints = async (
 
     const { limit, skip } = pagination(req.query);
 
+    const direction = sort === "oldest" ? 1 : -1;
+    let orderedIds;
+    if (sort === "priority" || sort === "overdue") {
+      const rank = sort === "priority"
+        ? { $indexOfArray: [["Low", "Medium", "High", "Critical"], "$priority"] }
+        : { $cond: [{ $and: [
+            { $not: [{ $in: ["$status", terminal] }] },
+            { $or: [
+              { $eq: ["$isOverdue", true] },
+              { $and: [{ $ne: [{ $ifNull: ["$slaDueAt", null] }, null] }, { $lt: ["$slaDueAt", overdueBefore] }] },
+            ] },
+          ] }, 1, 0] };
+      const rows = await Complaint.aggregate([
+        { $match: filter },
+        { $addFields: { rank } },
+        { $sort: { rank: -1, createdAt: -1, _id: -1 } },
+        { $skip: skip },
+        { $limit: limit },
+        { $project: { _id: 1 } },
+      ]);
+      orderedIds = rows.map(row => row._id);
+    }
+
+    let query = Complaint.find(orderedIds ? { ...filter, _id: { $in: orderedIds } } : filter);
+    if (!orderedIds) query = query.sort({ createdAt: direction, _id: direction }).skip(skip).limit(limit);
     const tickets =
-      await Complaint.find(filter)
+      await query
         .populate(
           "createdBy",
           "name email role department"
@@ -632,15 +667,14 @@ exports.getAllComplaints = async (
           "resolutionVerifiedBy",
           "name email role adminLevel"
         )
-        .sort({
-          createdAt: -1, _id: -1,
-        })
-        .skip(skip)
-        .limit(limit)
         .select("-attachments -resolutionAttachments -repairImages -timeline -technicianHistory")
         .lean();
 
     res.set("X-Total-Count", String(await Complaint.countDocuments(filter)));
+    if (orderedIds) {
+      const ticketsById = new Map(tickets.map(ticket => [String(ticket._id), ticket]));
+      return res.json(orderedIds.map(id => ticketsById.get(String(id))).filter(Boolean));
+    }
     return res.json(tickets);
   } catch (err) {
     console.error(
@@ -3093,6 +3127,9 @@ exports.getTicketStats =
         completed,
         closed,
         critical,
+        high,
+        medium,
+        low,
         overdue,
       ] =
         await Promise.all([
@@ -3161,6 +3198,9 @@ exports.getTicketStats =
           }),
 
           Complaint.countDocuments({ ...filter, priority: "Critical" }),
+          Complaint.countDocuments({ ...filter, priority: "High" }),
+          Complaint.countDocuments({ ...filter, priority: "Medium" }),
+          Complaint.countDocuments({ ...filter, priority: "Low" }),
           Complaint.countDocuments({
             ...filter,
 
@@ -3191,6 +3231,9 @@ exports.getTicketStats =
         completed,
         closed,
         critical,
+        high,
+        medium,
+        low,
         overdue,
       });
     } catch (err) {

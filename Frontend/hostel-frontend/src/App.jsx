@@ -35,7 +35,6 @@ const ManagementAdminManagement = lazy(() => import("./pages/ManagementAdminMana
 
 const TechnicianDashboard = lazy(() => import("./pages/TechnicianDashboard"));
 const TechnicianComplaintView = lazy(dashboardPageLoaders["/technician/complaint/:id"]);
-const TechnicianRadar = lazy(dashboardPageLoaders["/technician/radar"]);
 const TechnicianActivateAccount = lazy(() => import("./pages/TechnicianActivateAccount"));
 const HODActivateAccount = lazy(() => import("./pages/HODActivateAccount"));
 
@@ -433,7 +432,7 @@ function App() {
   path="/technician/radar"
   element={
     <ProtectedRoute allowedRoles={["technician"]}>
-      <TechnicianRadar />
+      <Navigate to="/technician" replace />
     </ProtectedRoute>
   }
 />

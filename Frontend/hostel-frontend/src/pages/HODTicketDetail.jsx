@@ -1,3 +1,4 @@
+import TicketEvidence from "../components/TicketEvidence";
 import { useEffect, useState } from "react";
 import { showTicketFeedback } from "../components/ticketFeedback";
 import { Link, useNavigate, useParams } from "react-router-dom";
@@ -20,11 +21,8 @@ import {
   X,
   MessageSquareWarning,
   Wrench,
-  Image as ImageIcon,
-  Video,
   Star,
   Check,
-  ExternalLink,
 } from "lucide-react";
 
 import api from "../services/api";
@@ -105,88 +103,6 @@ const titleCase = (value) =>
     : "—";
 
 // =========================================================
-// MEDIA URL
-// =========================================================
-
-const getMediaUrl = (item) => {
-  if (!item) return "";
-
-  if (typeof item === "string") {
-    if (
-      item.startsWith("http://") ||
-      item.startsWith("https://") ||
-      item.startsWith("blob:")
-    ) {
-      return item;
-    }
-
-    const apiBase = api?.defaults?.baseURL || "http://localhost:3000/api";
-    const serverBase = apiBase.replace(/\/api\/?$/, "");
-
-    return `${serverBase}/${item.replace(/^\/+/, "")}`;
-  }
-
-  const raw =
-    item.url ||
-    item.secure_url ||
-    item.path ||
-    item.fileUrl ||
-    item.location ||
-    item.src ||
-    "";
-
-  if (!raw) return "";
-
-  if (
-    raw.startsWith("http://") ||
-    raw.startsWith("https://") ||
-    raw.startsWith("blob:")
-  ) {
-    return raw;
-  }
-
-  const apiBase = api?.defaults?.baseURL || "http://localhost:3000/api";
-  const serverBase = apiBase.replace(/\/api\/?$/, "");
-
-  return `${serverBase}/${raw.replace(/^\/+/, "")}`;
-};
-
-// =========================================================
-// MEDIA TYPE
-// =========================================================
-
-const getMediaType = (item) => {
-  if (!item) return "image";
-
-  if (typeof item === "object") {
-    const type = item.mimeType || item.mimetype || item.type || "";
-
-    if (String(type).startsWith("video/")) {
-      return "video";
-    }
-  }
-
-  const value =
-    typeof item === "string"
-      ? item
-      : item.url || item.path || item.fileUrl || item.location || "";
-
-  return /\.(mp4|mov|webm|m4v)(\?.*)?$/i.test(value) ? "video" : "image";
-};
-
-// =========================================================
-// MEDIA NAME
-// =========================================================
-
-const getMediaName = (item, index) => {
-  if (typeof item === "object" && item) {
-    return item.originalName || item.filename || item.name || `Evidence ${index + 1}`;
-  }
-
-  return `Evidence ${index + 1}`;
-};
-
-// =========================================================
 // MAIN COMPONENT
 // =========================================================
 
@@ -215,7 +131,6 @@ export default function HODTicketDetail() {
   const [rating, setRating] = useState(0);
   const [ratingRemark, setRatingRemark] = useState("");
 
-  const [selectedMedia, setSelectedMedia] = useState(null);
 
   /* Lock this page to light mode. Restored on unmount. */
   useEffect(() => {
@@ -537,12 +452,6 @@ export default function HODTicketDetail() {
   const isHODReview = ticket.status === "HOD Review";
 
   const isResolutionReview = ticket.status === "Resolution Submitted";
-
-  const originalEvidence = Array.isArray(ticket.attachments) ? ticket.attachments : [];
-
-  const resolutionEvidence = Array.isArray(ticket.resolutionAttachments)
-    ? ticket.resolutionAttachments
-    : [];
 
   const timelineEvents = Array.isArray(ticket.timeline)
     ? [...ticket.timeline].sort(
@@ -880,24 +789,7 @@ export default function HODTicketDetail() {
               </div>
             </Section>
 
-            {/* ORIGINAL COMPLAINT EVIDENCE */}
-
-            <Section
-              title="Original Complaint Evidence"
-              icon={ImageIcon}
-              chip="bg-sky-100 text-sky-600"
-            >
-              <EvidenceBox
-                title="Uploaded Evidence"
-                subtitle="Photos and videos attached to the original complaint"
-                items={originalEvidence}
-                prefix="complaint"
-                tone="slate"
-                emptyTitle="No complaint evidence uploaded"
-                emptySub="Any photos or videos attached when reporting the issue will appear here."
-                onOpen={setSelectedMedia}
-              />
-            </Section>
+            <TicketEvidence key={ticket._id} ticket={ticket} className={CARD + " p-4 sm:p-5"} />
 
             {/* STUDENT DETAILS */}
 
@@ -991,44 +883,6 @@ export default function HODTicketDetail() {
                       "The technician did not provide an additional remark."}
                   </p>
                 </div>
-
-                {/* BEFORE & AFTER EVIDENCE */}
-
-                {(originalEvidence.length > 0 || resolutionEvidence.length > 0) && (
-                  <div className="mt-5">
-                    <p className="text-[11px] font-bold text-[#7438f0]">Evidence comparison</p>
-
-                    <h3 className="mt-0.5 text-base font-bold">Before & After Evidence</h3>
-
-                    <p className="mt-1 text-xs text-[#8b8aa5]">
-                      Compare the original complaint evidence with the technician's resolution
-                      evidence.
-                    </p>
-
-                    <div className="mt-3 grid grid-cols-1 gap-3 md:grid-cols-2">
-                      <EvidenceBox
-                        title="Before"
-                        subtitle="Original complaint evidence"
-                        items={originalEvidence}
-                        prefix="before"
-                        tone="slate"
-                        emptyTitle="No original evidence"
-                        onOpen={setSelectedMedia}
-                      />
-
-                      <EvidenceBox
-                        title="After"
-                        subtitle="Technician resolution evidence"
-                        items={resolutionEvidence}
-                        prefix="after"
-                        tone="emerald"
-                        emptyTitle="No technician resolution evidence yet"
-                        emptySub="Photos or videos uploaded by the technician will appear here."
-                        onOpen={setSelectedMedia}
-                      />
-                    </div>
-                  </div>
-                )}
 
                 {/* REWORK REASON */}
 
@@ -1506,55 +1360,6 @@ export default function HODTicketDetail() {
         </ModalShell>
       )}
 
-      {/* =====================================================
-          MEDIA VIEWER
-      ===================================================== */}
-
-      {selectedMedia && (
-        <div className="fixed inset-0 z-[70] flex items-center justify-center bg-[#12102b]/90 p-4 backdrop-blur-sm">
-          <button
-            type="button"
-            onClick={() => setSelectedMedia(null)}
-            aria-label="Close viewer"
-            className="absolute right-4 top-[calc(1rem+env(safe-area-inset-top))] flex h-10 w-10 items-center justify-center rounded-full bg-white/10 text-white transition hover:bg-white/20"
-          >
-            <X size={20} />
-          </button>
-
-          <div className="flex max-h-[90vh] w-full max-w-5xl flex-col items-center">
-            {selectedMedia.type === "video" ? (
-              <video
-                src={selectedMedia.url}
-                controls
-                autoPlay
-                className="max-h-[78vh] max-w-full rounded-2xl shadow-2xl"
-              />
-            ) : (
-              <img
-                src={selectedMedia.url}
-                alt={selectedMedia.name}
-                className="max-h-[78vh] max-w-full rounded-2xl object-contain shadow-2xl"
-              />
-            )}
-
-            <div className="mt-4 flex items-center gap-3">
-              <p className="max-w-[60vw] truncate text-sm font-semibold text-white">
-                {selectedMedia.name}
-              </p>
-
-              {!selectedMedia.url.includes("/api/complaints/evidence/") && <a
-                href={selectedMedia.url}
-                target="_blank"
-                rel="noreferrer"
-                className="inline-flex items-center gap-2 rounded-full bg-white/10 px-3.5 py-2 text-xs font-bold text-white hover:bg-white/20"
-              >
-                <ExternalLink size={14} />
-                Open
-              </a>}
-            </div>
-          </div>
-        </div>
-      )}
     </div>
   );
 }
@@ -1595,108 +1400,6 @@ function Info({ label, value, multiline = false }) {
       >
         {value || "—"}
       </p>
-    </div>
-  );
-}
-
-// =========================================================
-// EVIDENCE BOX (Before / After)
-// =========================================================
-
-function EvidenceBox({
-  title,
-  subtitle,
-  items,
-  prefix,
-  tone,
-  emptyTitle,
-  emptySub,
-  onOpen,
-}) {
-  const emerald = tone === "emerald";
-
-  return (
-    <div className={`rounded-2xl p-3.5 ${emerald ? "bg-emerald-50/60" : "bg-[#f3f1f9]"}`}>
-      <div className="mb-3 flex items-center justify-between gap-2">
-        <div>
-          <p className="text-sm font-extrabold">{title}</p>
-
-          <p className="mt-0.5 text-[11px] text-[#8b8aa5]">{subtitle}</p>
-        </div>
-
-        <span className="rounded-full bg-white px-2.5 py-1 text-[11px] font-bold text-[#6b6a88] shadow-sm">
-          {items.length} {items.length === 1 ? "file" : "files"}
-        </span>
-      </div>
-
-      {items.length > 0 ? (
-        <div className="grid grid-cols-3 gap-2 sm:grid-cols-4 md:grid-cols-3">
-          {items.map((media, index) => {
-            const url = getMediaUrl(media);
-            const type = getMediaType(media);
-            const name = getMediaName(media, index);
-
-            if (!url) {
-              return (
-                <div
-                  key={`${prefix}-${index}`}
-                  className="flex aspect-square items-center justify-center rounded-xl bg-white p-2 text-center text-[10px] text-[#a9a8bd]"
-                >
-                  Evidence unavailable
-                </div>
-              );
-            }
-
-            return (
-              <button
-                key={`${prefix}-${url}-${index}`}
-                type="button"
-                onClick={() => onOpen({ url, type, name })}
-                className="group relative aspect-square overflow-hidden rounded-xl bg-white active:scale-95"
-              >
-                {type === "video" ? (
-                  <video
-                    src={url}
-                    muted
-                    preload="metadata"
-                    className="h-full w-full object-cover"
-                  />
-                ) : (
-                  <img
-                    src={url}
-                    alt={name}
-                    className="h-full w-full object-cover transition duration-300 group-hover:scale-105"
-                  />
-                )}
-
-                {type === "video" && (
-                  <div className="absolute inset-0 flex items-center justify-center bg-black/20">
-                    <div
-                      className={`flex h-9 w-9 items-center justify-center rounded-full bg-white/90 ${
-                        emerald ? "text-emerald-600" : "text-[#7438f0]"
-                      }`}
-                    >
-                      <Video size={16} />
-                    </div>
-                  </div>
-                )}
-              </button>
-            );
-          })}
-        </div>
-      ) : (
-        <div className="rounded-xl border border-dashed border-[#ddd6f0] bg-white p-6 text-center">
-          {emerald ? (
-            <Wrench size={24} className="mx-auto text-emerald-300" />
-          ) : (
-            <ImageIcon size={24} className="mx-auto text-[#cfc7e8]" />
-          )}
-
-          <p className="mt-2 text-xs font-semibold text-[#8b8aa5]">{emptyTitle}</p>
-
-          {emptySub && <p className="mt-1 text-[11px] text-[#a9a8bd]">{emptySub}</p>}
-        </div>
-      )}
     </div>
   );
 }

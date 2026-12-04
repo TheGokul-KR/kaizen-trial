@@ -147,15 +147,18 @@ export default function AdminComplaints() {
   const [refreshing, setRefreshing] = useState(false);
   const [loadError, setLoadError] = useState("");
 
-  const [search, setSearch] = useState("");
-  const [searchQuery, setSearchQuery] = useState("");
-  const [statusFilter, setStatusFilter] = useState("ALL");
-  const [priorityFilter, setPriorityFilter] = useState("ALL");
+  const initialSearch = searchParams.get("search") || "";
+  const [search, setSearch] = useState(initialSearch);
+  const [searchQuery, setSearchQuery] = useState(initialSearch);
+  const [statusFilter, setStatusFilter] = useState(searchParams.get("status") || "ALL");
+  const [priorityFilter, setPriorityFilter] = useState(searchParams.get("priority") || "ALL");
+  const [attentionOnly, setAttentionOnly] = useState(searchParams.get("attention") === "true");
+  const [sort, setSort] = useState(searchParams.get("sort") || "newest");
   const [departmentFilter, setDepartmentFilter] = useState("ALL");
   const [issueTypeFilter, setIssueTypeFilter] = useState("ALL");
   const [overdueOnly, setOverdueOnly] = useState(false);
 
-  const [showFilters, setShowFilters] = useState(false);
+  const [showFilters, setShowFilters] = useState(Boolean(searchParams.get("status") || searchParams.get("priority")));
 
   // PDF report filters
   const showReport = searchParams.get("report") === "monthly";
@@ -190,7 +193,8 @@ export default function AdminComplaints() {
     else setLoading(true);
     try {
       const response = await api.get("/complaints/admin/all", { signal, params: {
-        page, limit: 50, search: searchQuery,
+        page, limit: 50, search: searchQuery, sort,
+        attention: attentionOnly ? "true" : undefined,
         status: statusFilter === "ALL" ? undefined : statusFilter,
         priority: priorityFilter === "ALL" ? undefined : priorityFilter,
         department: departmentFilter === "ALL" ? undefined : departmentFilter,
@@ -216,7 +220,7 @@ export default function AdminComplaints() {
     } finally {
       if (!signal?.aborted) { setLoading(false); setRefreshing(false); }
     }
-  }, [page, searchQuery, statusFilter, priorityFilter, departmentFilter, issueTypeFilter, overdueOnly]);
+  }, [page, searchQuery, statusFilter, priorityFilter, departmentFilter, issueTypeFilter, overdueOnly, attentionOnly, sort]);
 
   useEffect(() => {
     if (search === searchQuery) return;
@@ -288,6 +292,7 @@ export default function AdminComplaints() {
     priorityFilter !== "ALL" ||
     departmentFilter !== "ALL" ||
     issueTypeFilter !== "ALL" ||
+    attentionOnly ||
     overdueOnly;
 
   const clearFilters = () => {
@@ -297,6 +302,14 @@ export default function AdminComplaints() {
     applyFirstPage(() => setDepartmentFilter("ALL"));
     applyFirstPage(() => setIssueTypeFilter("ALL"));
     applyFirstPage(() => setOverdueOnly(false));
+    setAttentionOnly(false);
+    setSort("newest");
+    if (searchParams.has("search") || searchParams.has("attention") || searchParams.has("sort") ||
+      searchParams.has("status") || searchParams.has("priority")) {
+      const remaining = new URLSearchParams(searchParams);
+      for (const filter of ["search", "attention", "sort", "status", "priority"]) remaining.delete(filter);
+      setSearchParams(remaining, { replace: true });
+    }
   };
 
   const applyStatusFilter = (status) => {

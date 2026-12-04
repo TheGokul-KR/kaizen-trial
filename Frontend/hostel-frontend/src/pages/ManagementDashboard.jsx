@@ -1,3 +1,4 @@
+import TicketEvidence from "../components/TicketEvidence";
 import { useCallback, useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import api from "../services/api";
@@ -67,9 +68,7 @@ export default function ManagementDashboard() {
         <h2 className="text-lg font-semibold">{selected.title}</h2>
         <p>{selected.status} · {selected.department?.toUpperCase()}</p>
         <p className="whitespace-pre-wrap">{selected.complaintText}</p>
-        {(selected.attachments || []).concat(selected.resolutionAttachments || []).map(file => (
-          <p key={file._id || file.url}><a className="text-teal-800 underline" href={file.url} target="_blank" rel="noreferrer">{file.originalName || "View evidence"}</a></p>
-        ))}
+        <TicketEvidence key={selected._id} ticket={selected} className="pt-2" />
       </section>}
       <section className="space-y-2">
         <h2 className="text-lg font-semibold">Tickets</h2>

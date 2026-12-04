@@ -71,8 +71,6 @@ const PRIORITY_CONFIG = {
   Critical: { bg: "bg-rose-600 text-white", border: "border-rose-600", blink: "adm-blink-mid" },
 };
 
-const PRIORITY_RANK = { Critical: 4, High: 3, Medium: 2, Low: 1 };
-
 const SORT_OPTIONS = [
   { value: "newest", label: "Newest first" },
   { value: "oldest", label: "Oldest first" },
@@ -172,31 +170,6 @@ const getAlertLevel = (ticket) => {
   return null;
 };
 
-const sortTickets = (list, sortBy) => {
-  const time = (ticket) => new Date(ticket.createdAt || 0).getTime();
-  const sorted = [...list];
-
-  sorted.sort((a, b) => {
-    if (sortBy === "oldest") return time(a) - time(b);
-
-    if (sortBy === "priority") {
-      const difference =
-        (PRIORITY_RANK[b.priority] || 0) - (PRIORITY_RANK[a.priority] || 0);
-      return difference || time(b) - time(a);
-    }
-
-    if (sortBy === "overdue") {
-      const difference =
-        Number(isTicketOverdue(b)) - Number(isTicketOverdue(a));
-      return difference || time(b) - time(a);
-    }
-
-    return time(b) - time(a);
-  });
-
-  return sorted;
-};
-
 /* Card surface shared by every panel */
 const CARD =
   "rounded-[22px] bg-white shadow-[0_10px_26px_-14px_rgba(13,148,136,0.45)]";
@@ -273,6 +246,9 @@ export default function AdminDashboard() {
   const reduceMotion = useReducedMotion();
 
   const [tickets, setTickets] = useState([]);
+  const [ticketTotal, setTicketTotal] = useState(0);
+  const [attention, setAttention] = useState({ tickets: [], total: 0 });
+  const [results, setResults] = useState(null);
   const [stats, setStats] = useState(null);
   const [escalationAlert, setEscalationAlert] = useState(null);
   const [adminAccess, setAdminAccess] = useState(null);
@@ -362,12 +338,20 @@ export default function AdminDashboard() {
       }
       setError("");
 
-      const [ticketsResponse, statsResponse] = await Promise.all([
+      const [ticketsResponse, statsResponse, attentionResponse] = await Promise.all([
         api.get("/complaints/admin/all"),
         api.get("/complaints/admin/stats"),
+        api.get("/complaints/admin/all", { params: { attention: true, sort: "priority", limit: 6 } }),
       ]);
 
-      setTickets(getTicketArray(ticketsResponse.data));
+      const recent = getTicketArray(ticketsResponse.data);
+      const needingAttention = getTicketArray(attentionResponse.data);
+      setTickets(recent);
+      setTicketTotal(Number(ticketsResponse.headers["x-total-count"] ?? recent.length));
+      setAttention({
+        tickets: needingAttention,
+        total: Number(attentionResponse.headers["x-total-count"] ?? needingAttention.length),
+      });
       setStats(statsResponse.data || null);
     } catch (err) {
       console.error("Admin dashboard error:", err);
@@ -539,109 +523,69 @@ export default function AdminDashboard() {
     const overdue = tickets.filter(isTicketOverdue).length;
 
     return {
-      total: tickets.length,
-      adminReview,
-      readyForAssignment,
-      technicianActive,
-      resolutionVerification,
-      completed,
-      critical,
-      high,
-      returned,
-      overdue,
+      total: stats?.total ?? tickets.length,
+      adminReview: stats?.adminReview ?? adminReview,
+      readyForAssignment: stats?.readyForAssignment ?? readyForAssignment,
+      technicianActive: stats ? (stats.assigned || 0) + (stats.accepted || 0) + (stats.inProgress || 0) : technicianActive,
+      resolutionVerification: stats?.resolutionSubmitted ?? resolutionVerification,
+      completed: stats?.completed ?? completed,
+      critical: stats?.critical ?? critical,
+      high: stats?.high ?? high,
+      returned: stats?.returnedToHod ?? returned,
+      overdue: stats?.overdue ?? overdue,
     };
-  }, [tickets]);
+  }, [tickets, stats]);
 
   /* =======================================================
      FILTER + SORT
   ======================================================= */
 
-  const filteredTickets = useMemo(() => {
-    const query = search.trim().toLowerCase();
+  const searchText = search.trim();
+  const hasActiveFilters = Boolean(searchText || statusFilter !== "All" || priorityFilter !== "All");
+  const customResults = hasActiveFilters || sortBy !== "newest";
+  const canSearch = ticketsVisible && Boolean(adminAccess?.isInitialAdmin || adminAccess?.permissions?.includes("dashboard.view"));
+  const query = new URLSearchParams();
+  if (searchText) query.set("search", searchText);
+  if (statusFilter !== "All") query.set("status", statusFilter);
+  if (priorityFilter !== "All") query.set("priority", priorityFilter);
+  if (sortBy !== "newest") query.set("sort", sortBy);
+  const searchKey = query.toString();
 
-    const matching = tickets.filter((ticket) => {
-      if (statusFilter !== "All" && ticket.status !== statusFilter) {
-        return false;
+  useEffect(() => {
+    if (!customResults || !canSearch) return;
+    const request = new AbortController();
+    const timer = window.setTimeout(async () => {
+      try {
+        const response = await api.get("/complaints/admin/all", {
+          signal: request.signal,
+          params: { ...Object.fromEntries(new URLSearchParams(searchKey)), limit: 8 },
+        });
+        if (request.signal.aborted) return;
+        const found = getTicketArray(response.data);
+        setResults({ key: searchKey, tickets: found, total: Number(response.headers["x-total-count"] ?? found.length) });
+      } catch {
+        if (!request.signal.aborted) {
+          setResults({ key: searchKey, tickets: [], total: 0, error: "Couldn’t load matching tickets. Refresh to try again." });
+        }
       }
-      if (priorityFilter !== "All" && ticket.priority !== priorityFilter) {
-        return false;
-      }
-      if (!query) return true;
+    }, 200);
+    return () => {
+      window.clearTimeout(timer);
+      request.abort();
+    };
+  }, [customResults, canSearch, searchKey, tickets]);
 
-      const searchableText = [
-        ticket.ticketNumber,
-        ticket.title,
-        ticket.complaintText,
-        ticket.category,
-        ticket.subCategory,
-        ticket.department,
-        ticket.issueType,
-        ticket.createdByName,
-        ticket.technicianNameSnapshot,
-        getLocationText(ticket),
-      ]
-        .filter(Boolean)
-        .join(" ")
-        .toLowerCase();
-
-      return searchableText.includes(query);
-    });
-
-    return sortTickets(matching, sortBy);
-  }, [tickets, search, statusFilter, priorityFilter, sortBy]);
-
-  const hasActiveFilters =
-    search.trim() !== "" ||
-    statusFilter !== "All" ||
-    priorityFilter !== "All";
-
+  const currentResults = results?.key === searchKey ? results : null;
+  const recentTickets = customResults ? currentResults?.tickets ?? [] : tickets.slice(0, 8);
+  const matchingCount = customResults ? currentResults?.total ?? 0 : ticketTotal;
+  const recentLoading = loading || (customResults && !currentResults);
+  const resultsPath = searchKey ? "/admin/complaints?" + searchKey : "/admin/complaints";
   const clearFilters = () => {
     setSearch("");
     setStatusFilter("All");
     setPriorityFilter("All");
+    setSortBy("newest");
   };
-
-  const needsAttention = useMemo(() => {
-    return tickets
-      .filter((ticket) => {
-        const overdue =
-          ticket.slaDueAt &&
-          new Date(ticket.slaDueAt).getTime() < Date.now() &&
-          !["Completed", "Closed", "Cancelled"].includes(ticket.status);
-
-        return (
-          [
-            "Admin Review",
-            "Resolution Submitted",
-            "Returned to HOD",
-            "Resolution Rejected",
-          ].includes(ticket.status) ||
-          ticket.priority === "Critical" ||
-          Boolean(overdue)
-        );
-      })
-      .sort((a, b) => {
-        const score = (ticket) => {
-          const overdue =
-            ticket.slaDueAt &&
-            new Date(ticket.slaDueAt).getTime() < Date.now() &&
-            !["Completed", "Closed", "Cancelled"].includes(ticket.status);
-
-          return (
-            (ticket.priority === "Critical" ? 100 : 0) +
-            (overdue ? 80 : 0) +
-            (ticket.status === "Admin Review" ? 60 : 0) +
-            (ticket.status === "Resolution Submitted" ? 50 : 0) +
-            (ticket.status === "Returned to HOD" ? 40 : 0) +
-            (ticket.status === "Resolution Rejected" ? 40 : 0)
-          );
-        };
-        return score(b) - score(a);
-      })
-      .slice(0, 6);
-  }, [tickets]);
-
-  const recentTickets = filteredTickets.slice(0, 8);
 
   /* =======================================================
      NAVIGATION
@@ -891,12 +835,6 @@ export default function AdminDashboard() {
   /* =======================================================
      RENDER
   ======================================================= */
-
-  const hasAlerts =
-    calculated.critical > 0 ||
-    calculated.high > 0 ||
-    calculated.overdue > 0 ||
-    calculated.returned > 0;
 
   const bottomNav = [
     {
@@ -1366,118 +1304,6 @@ export default function AdminDashboard() {
             </motion.div>
           )}
 
-          {/* ATTENTION CARDS */}
-          {hasAlerts && (
-            <motion.section
-              initial={{ opacity: 0, y: 6 }}
-              animate={{ opacity: 1, y: 0 }}
-              transition={{ delay: 0.06 }}
-              className="space-y-2"
-            >
-              <SectionTitle
-                icon={AlertTriangle}
-                tone="danger"
-                title="Needs Attention"
-                count={
-                  calculated.critical +
-                  calculated.high +
-                  calculated.overdue +
-                  calculated.returned
-                }
-              />
-              <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2 xl:grid-cols-4">
-                {calculated.overdue > 0 && (
-                  <div className="adm-eta flex items-center gap-3 rounded-[20px] bg-red-50 p-3">
-                    <div className="adm-blink-fast flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-red-700 text-white shadow-md shadow-red-700/40">
-                      <Clock3 size={17} />
-                    </div>
-                    <div className="min-w-0">
-                      <p className="text-[13px] font-extrabold text-red-900">
-                        {calculated.overdue} ETA Exceeded
-                      </p>
-                      <p className="text-[11px] font-semibold text-red-700">
-                        Technician follow-up pending
-                      </p>
-                    </div>
-                  </div>
-                )}
-
-                {calculated.critical > 0 && (
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setSearch("");
-                      setStatusFilter("All");
-                      setPriorityFilter("Critical");
-                    }}
-                    className="adm-crit group flex cursor-pointer items-center gap-3 rounded-[20px] bg-rose-50 p-3 text-left transition hover:bg-rose-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-rose-500"
-                  >
-                    <div className="adm-blink-mid flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-rose-500 text-white shadow-md shadow-rose-500/40">
-                      <Flame size={17} />
-                    </div>
-                    <div className="min-w-0 flex-1">
-                      <p className="text-[13px] font-extrabold text-rose-950">
-                        {calculated.critical} Critical{" "}
-                        {calculated.critical === 1 ? "Ticket" : "Tickets"}
-                      </p>
-                      <p className="text-[11px] font-semibold text-rose-600">
-                        Immediate action · tap to filter
-                      </p>
-                    </div>
-                    <ArrowRight
-                      size={15}
-                      className="text-rose-500 transition-transform group-hover:translate-x-0.5"
-                    />
-                  </button>
-                )}
-
-                {calculated.high > 0 && (
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setSearch("");
-                      setStatusFilter("All");
-                      setPriorityFilter("High");
-                    }}
-                    className="adm-high group flex cursor-pointer items-center gap-3 rounded-[20px] bg-orange-50 p-3 text-left transition hover:bg-orange-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-orange-500"
-                  >
-                    <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-orange-500 text-white shadow-md shadow-orange-500/40">
-                      <AlertTriangle size={17} />
-                    </div>
-                    <div className="min-w-0 flex-1">
-                      <p className="text-[13px] font-extrabold text-orange-950">
-                        {calculated.high} High Priority
-                      </p>
-                      <p className="text-[11px] font-semibold text-orange-700">
-                        Needs quick attention · tap to filter
-                      </p>
-                    </div>
-                    <ArrowRight
-                      size={15}
-                      className="text-orange-500 transition-transform group-hover:translate-x-0.5"
-                    />
-                  </button>
-                )}
-
-                {calculated.returned > 0 && (
-                  <div className="flex items-center gap-3 rounded-[20px] bg-purple-50 p-3 ring-1 ring-purple-200">
-                    <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-purple-600 text-white">
-                      <ArrowRight size={17} />
-                    </div>
-                    <div className="min-w-0">
-                      <p className="text-[13px] font-extrabold text-purple-950">
-                        {calculated.returned} Returned to HOD
-                      </p>
-                      <p className="text-[11px] font-semibold text-purple-600">
-                        Awaiting clarification
-                      </p>
-                    </div>
-                  </div>
-                )}
-              </div>
-            </motion.section>
-          )}
-
           {/* TWO COLUMN WORKSPACE */}
           <div className="grid grid-cols-1 gap-4 xl:grid-cols-[minmax(0,1fr)_340px]">
             {/* LEFT */}
@@ -1485,12 +1311,12 @@ export default function AdminDashboard() {
               <div className="space-y-3 p-3.5">
                 <SectionTitle
                   icon={Ticket}
-                  title="Recent Tickets"
-                  count={filteredTickets.length}
+                  title={customResults ? "Matching Tickets" : "Recent Tickets"}
+                  count={recentLoading ? undefined : matchingCount}
                   action={
                     <button
                       type="button"
-                      onClick={() => openPage("/admin/complaints")}
+                      onClick={() => openPage(resultsPath)}
                       className="flex h-8 cursor-pointer items-center gap-1 rounded-full px-3 text-xs font-bold text-teal-700 transition hover:bg-teal-50"
                     >
                       View all
@@ -1585,7 +1411,7 @@ export default function AdminDashboard() {
                 {hasActiveFilters && (
                   <div className="flex items-center justify-between gap-2 text-[11px] font-semibold text-slate-500">
                     <span>
-                      Showing {filteredTickets.length} of {tickets.length} tickets
+                      Showing {recentTickets.length} of {matchingCount} matching tickets
                     </span>
                     <button
                       type="button"
@@ -1600,7 +1426,7 @@ export default function AdminDashboard() {
 
               {/* TICKETS LIST — tinted panel so each white bordered card reads as its own item */}
               <div className="border-t border-teal-100/70 bg-[#f4fbfa] p-3 sm:p-3.5">
-                {loading ? (
+                {recentLoading ? (
                   <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
                     {[1, 2, 3, 4].map((item) => (
                       <div
@@ -1613,6 +1439,8 @@ export default function AdminDashboard() {
                       </div>
                     ))}
                   </div>
+                ) : customResults && currentResults?.error ? (
+                  <p role="alert" className="p-4 text-sm text-red-800">{currentResults.error}</p>
                 ) : recentTickets.length === 0 ? (
                   <div className="px-5 py-10 text-center">
                     <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-full bg-teal-50 text-teal-500">
@@ -1709,13 +1537,13 @@ export default function AdminDashboard() {
                 )}
               </div>
 
-              {!loading && filteredTickets.length > 8 && (
+              {!recentLoading && matchingCount > 8 && (
                 <button
                   type="button"
-                  onClick={() => openPage("/admin/complaints")}
+                  onClick={() => openPage(resultsPath)}
                   className="flex h-11 w-full cursor-pointer items-center justify-center gap-1.5 border-t border-teal-100/70 bg-teal-50 text-xs font-bold text-teal-700 transition hover:bg-teal-100"
                 >
-                  View all {filteredTickets.length} tickets
+                  View all {matchingCount} tickets
                   <ArrowRight size={13} />
                 </button>
               )}
@@ -1726,9 +1554,15 @@ export default function AdminDashboard() {
               {/* ACTION QUEUE */}
               <section className={`${CARD} overflow-hidden`}>
                 <div className="p-3.5 pb-2">
-                  <SectionTitle icon={Clock3} title="Action Queue" count={needsAttention.length} />
+                  <SectionTitle icon={Clock3} title="Needs Attention" count={attention.total} action={attention.total > 0 && (
+                    <button type="button" onClick={() => openPage("/admin/complaints?attention=true&sort=priority")} className="px-2 py-2 text-xs font-bold text-teal-700">View queue</button>
+                  )} />
                 </div>
-                {needsAttention.length === 0 ? (
+                {loading ? (
+                  <p role="status" className="px-4 pb-4 text-xs text-slate-500">Loading the queue…</p>
+                ) : error && attention.tickets.length === 0 ? (
+                  <p className="px-4 pb-4 text-xs text-slate-500">The queue couldn’t load.</p>
+                ) : attention.tickets.length === 0 ? (
                   <div className="px-4 pb-7 pt-3 text-center">
                     <div className="mx-auto flex h-10 w-10 items-center justify-center rounded-full bg-emerald-50 text-emerald-600">
                       <CheckCircle2 size={18} />
@@ -1740,7 +1574,7 @@ export default function AdminDashboard() {
                   </div>
                 ) : (
                   <div className="space-y-2 px-2.5 pb-3">
-                    {needsAttention.map((ticket) => {
+                    {attention.tickets.map((ticket) => {
                       const overdue = isTicketOverdue(ticket);
                       const level = getAlertLevel(ticket);
                       const tone = level ? ALERT_TONE[level] : null;
@@ -1771,7 +1605,7 @@ export default function AdminDashboard() {
                               {ticket.title || "Untitled ticket"}
                             </p>
                             <p className="mt-0.5 truncate text-[10.5px] font-medium text-slate-500">
-                              {ticket.ticketNumber} · {ticket.department?.toUpperCase() || "—"}
+                              {ticket.ticketNumber} · {ticket.status}
                               {overdue && (
                                 <span className="font-bold text-red-700">
                                   {" "}· ETA +{getOverdueText(ticket)}
@@ -1837,14 +1671,14 @@ export default function AdminDashboard() {
                     { label: "High", value: calculated.high, dot: "#f97316", bg: "bg-orange-500", blink: "" },
                     {
                       label: "Medium",
-                      value: tickets.filter((t) => t.priority === "Medium").length,
+                      value: stats?.medium ?? tickets.filter((t) => t.priority === "Medium").length,
                       dot: "#2563eb",
                       bg: "bg-blue-600",
                       blink: "",
                     },
                     {
                       label: "Low",
-                      value: tickets.filter((t) => t.priority === "Low").length,
+                      value: stats?.low ?? tickets.filter((t) => t.priority === "Low").length,
                       dot: "#94a3b8",
                       bg: "bg-slate-400",
                       blink: "",
@@ -1867,7 +1701,7 @@ export default function AdminDashboard() {
                           initial={{ width: 0 }}
                           animate={{
                             width: `${
-                              tickets.length > 0 ? (item.value / tickets.length) * 100 : 0
+                              calculated.total > 0 ? (item.value / calculated.total) * 100 : 0
                             }%`,
                           }}
                           transition={{ duration: 0.6, ease: "easeOut" }}

@@ -1,3 +1,4 @@
+import TicketEvidence from "../components/TicketEvidence";
 import { useEffect, useMemo, useState } from "react";
 import { showTicketFeedback } from "../components/ticketFeedback";
 import { useNavigate, useParams } from "react-router-dom";
@@ -17,15 +18,11 @@ import {
   XCircle,
   RefreshCw,
   Loader2,
-  Image as ImageIcon,
-  Video,
   FileText,
   Send,
   Sparkles,
-  ExternalLink,
   Tag,
   Wrench,
-  Layers,
 } from "lucide-react";
 
 import api from "../services/api";
@@ -105,68 +102,6 @@ const getStatusStyle = (status) =>
     border: "border-slate-200",
     dot: "bg-slate-400",
   };
-
-const getAttachmentUrl = (attachment) => {
-  if (!attachment) return "";
-
-  if (typeof attachment === "string") {
-    return attachment.trim();
-  }
-
-  return (
-    attachment.url ||
-    attachment.secure_url ||
-    attachment.secureUrl ||
-    attachment.fileUrl ||
-    attachment.location ||
-    attachment.path ||
-    attachment.src ||
-    ""
-  ).trim();
-};
-
-const getAttachmentType = (attachment) => {
-  if (!attachment) return "file";
-
-  if (typeof attachment === "string") {
-    return /\.(mp4|mov|webm|m4v)(\?.*)?$/i.test(attachment)
-      ? "video"
-      : /\.(jpe?g|png|webp|gif)(\?.*)?$/i.test(attachment)
-      ? "image"
-      : "file";
-  }
-
-  const resourceType = String(
-    attachment.resourceType || ""
-  ).toLowerCase();
-
-  const mimeType = String(
-    attachment.mimeType ||
-    attachment.mimetype ||
-    attachment.type ||
-    ""
-  ).toLowerCase();
-
-  const url = getAttachmentUrl(attachment);
-
-  if (
-    resourceType === "video" ||
-    mimeType.startsWith("video/") ||
-    /\.(mp4|mov|webm|m4v)(\?.*)?$/i.test(url)
-  ) {
-    return "video";
-  }
-
-  if (
-    resourceType === "image" ||
-    mimeType.startsWith("image/") ||
-    /\.(jpe?g|png|webp|gif)(\?.*)?$/i.test(url)
-  ) {
-    return "image";
-  }
-
-  return "file";
-};
 
 /* =========================================================
    SMALL COMPONENTS (presentation only)
@@ -275,50 +210,6 @@ function Callout({ tone = "slate", label, children, footer }) {
       <div className="whitespace-pre-wrap text-[13px] leading-relaxed">{children}</div>
       {footer}
     </div>
-  );
-}
-
-function AttachmentTile({ attachment, onPreview, accent = "teal", alt = "Evidence", compact = false }) {
-  const type = getAttachmentType(attachment);
-  const url = getAttachmentUrl(attachment);
-  const hoverRing = accent === "emerald" ? "hover:ring-emerald-400" : "hover:ring-teal-400";
-
-  return (
-    <button
-      type="button"
-      onClick={() => type !== "file" && onPreview(attachment)}
-      className={`group relative aspect-square cursor-pointer overflow-hidden rounded-2xl bg-[#eef8f7] text-left ring-2 ring-transparent transition duration-200 hover:shadow-md focus-visible:outline-none focus-visible:ring-teal-500 ${hoverRing}`}
-    >
-      {type === "image" && url ? (
-        <img
-          loading="lazy"
-          src={url}
-          alt={attachment?.originalName || alt}
-          className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-105"
-        />
-      ) : type === "video" && url ? (
-        <>
-          <video preload="metadata" src={url} className="h-full w-full object-cover" />
-          <span className="absolute inset-0 flex items-center justify-center bg-slate-950/30">
-            <span className="flex h-9 w-9 items-center justify-center rounded-full bg-white/90 text-slate-900 shadow">
-              <Video size={16} />
-            </span>
-          </span>
-        </>
-      ) : (
-        <div className="flex h-full w-full flex-col items-center justify-center gap-1.5 p-2 text-teal-400">
-          <FileText size={compact ? 22 : 26} />
-          {!compact && (
-            <span className="line-clamp-2 break-all text-center text-[10px] font-medium text-slate-500">
-              {attachment?.originalName || "Attachment"}
-            </span>
-          )}
-        </div>
-      )}
-      <div className="absolute inset-0 flex items-center justify-center bg-slate-950/25 text-white opacity-0 transition-opacity duration-200 group-hover:opacity-100">
-        <ExternalLink size={16} />
-      </div>
-    </button>
   );
 }
 
@@ -459,7 +350,6 @@ export default function AdminComplaintDetail() {
   const [selectedTechnician, setSelectedTechnician] = useState("");
 
   const [modal, setModal] = useState(null);
-  const [previewAttachment, setPreviewAttachment] = useState(null);
 
   useEffect(() => {
     const request = new AbortController();
@@ -823,25 +713,7 @@ const isOverdue =
     return values.length ? values.join(" · ") : "—";
   }, [ticket]);
 
-  const attachments = Array.isArray(ticket?.attachments)
-    ? ticket.attachments
-    : [];
-  const resolutionAttachments = Array.isArray(ticket?.resolutionAttachments)
-    ? ticket.resolutionAttachments
-    : [];
-
-  /* =======================================================
-     UI-ONLY: close media preview with Escape key
-  ======================================================= */
-
-  useEffect(() => {
-    if (!previewAttachment) return undefined;
-    const onKey = (event) => {
-      if (event.key === "Escape") setPreviewAttachment(null);
-    };
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
-  }, [previewAttachment]);
+  const hasResolutionEvidence = Boolean(ticket?.resolutionAttachments?.length || ticket?.repairImages?.length);
 
   /* =======================================================
      LOADING & NOT FOUND STATES
@@ -1063,44 +935,6 @@ const isOverdue =
           Minimum 5 characters
         </p>
       </ConfirmModal>
-
-      {/* MEDIA PREVIEW */}
-      {previewAttachment && (
-        <div
-          className="acd-fade fixed inset-0 z-[9998] flex items-center justify-center bg-slate-950/85 p-3 backdrop-blur-sm sm:p-6"
-          onClick={() => setPreviewAttachment(null)}
-          role="dialog"
-          aria-modal="true"
-          aria-label="Evidence preview"
-        >
-          <button
-            type="button"
-            onClick={() => setPreviewAttachment(null)}
-            className="absolute right-3 top-3 flex h-10 w-10 cursor-pointer items-center justify-center rounded-full bg-white/10 text-white transition hover:bg-white/20"
-            aria-label="Close preview"
-          >
-            <XCircle size={20} />
-          </button>
-          <div
-            className="acd-pop max-h-[90vh] max-w-5xl overflow-hidden rounded-2xl"
-            onClick={(event) => event.stopPropagation()}
-          >
-            {getAttachmentType(previewAttachment) === "video" ? (
-              <video
-                src={getAttachmentUrl(previewAttachment)}
-                controls
-                className="max-h-[85vh] max-w-full rounded-2xl shadow-2xl"
-              />
-            ) : (
-              <img
-                src={getAttachmentUrl(previewAttachment)}
-                alt="Ticket evidence preview"
-                className="max-h-[85vh] max-w-full rounded-2xl object-contain shadow-2xl"
-              />
-            )}
-          </div>
-        </div>
-      )}
 
       {/* HERO HEADER */}
       <header className="relative overflow-hidden bg-gradient-to-br from-[#0ea5a4] via-[#0d9488] to-[#2563eb] pb-16 pt-[calc(0.75rem+env(safe-area-inset-top))] text-white sm:pb-[4.5rem]">
@@ -1336,91 +1170,12 @@ const isOverdue =
               </Section>
             )}
 
-            {/* EVIDENCE ATTACHMENTS */}
-            {attachments.length > 0 && (
-              <Section
-                title={`Evidence Attachments (${attachments.length})`}
-                icon={ImageIcon}
-                delay={180}
-              >
-                <div className="grid grid-cols-3 gap-2.5 sm:grid-cols-4">
-                  {attachments.map((attachment, index) => (
-                    <AttachmentTile
-                      key={`${getAttachmentUrl(attachment)}-${index}`}
-                      attachment={attachment}
-                      onPreview={setPreviewAttachment}
-                    />
-                  ))}
-                </div>
-              </Section>
-            )}
-
-            {/* BEFORE / AFTER EVIDENCE */}
-            {(attachments.length > 0 || resolutionAttachments.length > 0) && (
-              <Section title="Before & After Evidence" icon={Layers} delay={200}>
-                <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
-                  <div className="rounded-2xl bg-[#eef8f7] p-3.5">
-                    <div className="mb-3 flex items-center justify-between gap-2">
-                      <div className="min-w-0">
-                        <p className="text-[13px] font-extrabold text-[#0f2f3a]">Before</p>
-                        <p className="text-[11px] text-slate-500">Original complaint evidence</p>
-                      </div>
-                      <span className="shrink-0 rounded-full bg-white px-2 py-0.5 text-[10.5px] font-bold text-teal-700">
-                        {attachments.length} file{attachments.length === 1 ? "" : "s"}
-                      </span>
-                    </div>
-                    {attachments.length ? (
-                      <div className="grid grid-cols-3 gap-2 md:grid-cols-2">
-                        {attachments.map((attachment, index) => (
-                          <AttachmentTile
-                            key={`before-${getAttachmentUrl(attachment)}-${index}`}
-                            attachment={attachment}
-                            onPreview={setPreviewAttachment}
-                            alt="Original evidence"
-                            compact
-                          />
-                        ))}
-                      </div>
-                    ) : (
-                      <p className="py-8 text-center text-[12px] text-slate-400">No original evidence.</p>
-                    )}
-                  </div>
-
-                  <div className="rounded-2xl bg-emerald-50 p-3.5">
-                    <div className="mb-3 flex items-center justify-between gap-2">
-                      <div className="min-w-0">
-                        <p className="text-[13px] font-extrabold text-[#0f2f3a]">After</p>
-                        <p className="text-[11px] text-slate-500">Technician resolution evidence</p>
-                      </div>
-                      <span className="shrink-0 rounded-full bg-white px-2 py-0.5 text-[10.5px] font-bold text-emerald-700">
-                        {resolutionAttachments.length} file{resolutionAttachments.length === 1 ? "" : "s"}
-                      </span>
-                    </div>
-                    {resolutionAttachments.length ? (
-                      <div className="grid grid-cols-3 gap-2 md:grid-cols-2">
-                        {resolutionAttachments.map((attachment, index) => (
-                          <AttachmentTile
-                            key={`after-${getAttachmentUrl(attachment)}-${index}`}
-                            attachment={attachment}
-                            onPreview={setPreviewAttachment}
-                            accent="emerald"
-                            alt="Resolution evidence"
-                            compact
-                          />
-                        ))}
-                      </div>
-                    ) : (
-                      <p className="py-8 text-center text-[12px] text-slate-400">No resolution evidence yet.</p>
-                    )}
-                  </div>
-                </div>
-              </Section>
-            )}
+            <TicketEvidence key={ticket._id} ticket={ticket} className="rounded-2xl border border-teal-100 bg-white p-4 sm:p-5" />
 
             {/* TECHNICIAN RESOLUTION */}
             {(ticket.resolutionSummary ||
               ticket.technicianRemark ||
-              resolutionAttachments.length > 0) && (
+              hasResolutionEvidence) && (
               <Section title="Technician Resolution" icon={CheckCircle2} tone="success" delay={220}>
                 <div className="space-y-4">
                   {ticket.resolutionSummary && (
@@ -1456,23 +1211,6 @@ const isOverdue =
                     </Callout>
                   )}
 
-                  {resolutionAttachments.length > 0 && (
-                    <div>
-                      <FieldLabel className="mb-2">Resolution Evidence</FieldLabel>
-                      <div className="grid grid-cols-3 gap-2.5 sm:grid-cols-4">
-                        {resolutionAttachments.map((attachment, index) => (
-                          <AttachmentTile
-                            key={`${getAttachmentUrl(attachment)}-${index}`}
-                            attachment={attachment}
-                            onPreview={setPreviewAttachment}
-                            accent="emerald"
-                            alt="Resolution evidence"
-                            compact
-                          />
-                        ))}
-                      </div>
-                    </div>
-                  )}
                 </div>
               </Section>
             )}

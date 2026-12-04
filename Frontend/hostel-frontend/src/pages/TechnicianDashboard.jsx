@@ -1,5 +1,5 @@
 import { signOut } from "../services/sessionActions";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import api from "../services/api";
 import { useNavigate } from "react-router-dom";
 import { motion, AnimatePresence, useReducedMotion } from "framer-motion";
@@ -7,7 +7,6 @@ import PushNotificationControl from "../components/PushNotificationControl";
 
 import { getSocket } from "../services/socket";
 import {
-  Radar,
   Search,
   Clock,
   ChevronRight,
@@ -64,7 +63,8 @@ const isDisplaced = (complaint) => {
 
 /* Presentation only: colours tuned for the light theme */
 const priorityConfig = {
-  High: { color: "#ef4444", bg: "#fee2e2", text: "#b91c1c", label: "CRITICAL" },
+  Critical: { color: "#ef4444", bg: "#fee2e2", text: "#b91c1c", label: "CRITICAL" },
+  High: { color: "#f97316", bg: "#ffedd5", text: "#9a3412", label: "HIGH" },
   Medium: { color: "#f59e0b", bg: "#fef3c7", text: "#b45309", label: "MEDIUM" },
   Low: { color: "#22c55e", bg: "#dcfce7", text: "#15803d", label: "LOW" },
 };
@@ -104,7 +104,8 @@ const SORT_OPTIONS = [
   { value: "priority", label: "Urgent first" },
 ];
 
-const PRIORITY_RANK = { High: 3, Medium: 2, Low: 1 };
+const PRIORITY_RANK = { Critical: 4, High: 3, Medium: 2, Low: 1 };
+const isUrgent = (complaint) => ["Critical", "High"].includes(complaint.priority);
 
 const getDeadlineValue = (complaint) =>
   complaint?.technicianExpectedResolutionAt || complaint?.deadline;
@@ -235,6 +236,8 @@ function TechnicianDashboard() {
   const [activeTab, setActiveTab] = useState("mine");
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
+  const [loadError, setLoadError] = useState("");
+  const complaintsRequest = useRef(null);
   /* Tickets that just changed through a live update (highlight only) */
   const [freshIds, setFreshIds] = useState({});
   // Live display clock only. The actual deadline remains saved in MongoDB.
@@ -282,23 +285,29 @@ function TechnicianDashboard() {
   };
 
   const fetchComplaints = async () => {
+    complaintsRequest.current?.abort();
+    const request = new AbortController();
+    complaintsRequest.current = request;
     try {
-      const res = await api.get("/complaints/technician");
+      const res = await api.get("/complaints/technician", { signal: request.signal });
+      if (request.signal.aborted) return;
       const data = Array.isArray(res.data) ? res.data : [];
       setComplaints(data);
+      setLoadError("");
       sessionStorage.setItem("tech_complaints_cache", JSON.stringify(data));
-    } catch { /* Keep the last loaded tickets during a network interruption. */ }
-  };
-
-  const fetchAll = async () => {
-    await fetchComplaints();
-    setLoading(false);
+    } catch {
+      if (!request.signal.aborted) setLoadError("Jobs couldn’t refresh. Check your connection and try again.");
+    } finally {
+      if (!request.signal.aborted) {
+        setLoading(false);
+        setRefreshing(false);
+      }
+    }
   };
 
   const refresh = async () => {
     setRefreshing(true);
     await fetchComplaints();
-    setRefreshing(false);
   };
 
   useEffect(() => {
@@ -310,7 +319,8 @@ function TechnicianDashboard() {
         setLoading(false); // cached = no skeleton needed
       } catch { sessionStorage.removeItem("tech_complaints_cache"); }
     }
-    fetchAll();
+    void fetchComplaints();
+    return () => complaintsRequest.current?.abort();
   }, []);
 
   useEffect(() => {
@@ -357,7 +367,7 @@ function TechnicianDashboard() {
     awaitingVerification: complaints.filter((c) =>
       ["Resolution Submitted", "Admin Verification"].includes(c.status)
     ).length,
-    urgent: complaints.filter((c) => c.priority === "High").length,
+    urgent: complaints.filter((c) => isUrgent(c) && !TERMINAL_STATUSES.includes(c.status)).length,
   };
 
   const overdueCount = complaints.filter(isOverdue).length;
@@ -593,16 +603,6 @@ function TechnicianDashboard() {
 
             <div className="flex shrink-0 items-center gap-1 sm:gap-1.5">
 
-
-              <button
-                type="button"
-                onClick={() => navigate("/technician/radar")}
-                aria-label="Open radar"
-                title="Radar"
-                className="hidden h-9 w-9 items-center justify-center rounded-xl border border-slate-200 bg-white text-slate-500 transition hover:border-teal-300 hover:text-teal-600 sm:flex"
-              >
-                <Radar size={16} />
-              </button>
 
               <button
                 type="button"
@@ -896,6 +896,15 @@ function TechnicianDashboard() {
                       )}
                     </div>
 
+                    {loadError && (
+                      <div role="alert" className="mt-3 flex flex-wrap items-center gap-x-3 rounded-xl bg-amber-50 px-3 py-1.5 text-xs text-amber-900">
+                        <span>{loadError}</span>
+                        <button type="button" onClick={refresh} disabled={refreshing} className="min-h-11 font-bold underline">
+                          Try again
+                        </button>
+                      </div>
+                    )}
+
                     {/* skeleton */}
                     {loading && (
                       <div className="mt-2 grid grid-cols-1 gap-3 md:grid-cols-2 lg:grid-cols-1 xl:grid-cols-2">
@@ -951,14 +960,14 @@ function TechnicianDashboard() {
                                     className="absolute inset-y-0 left-0 w-1.5"
                                     style={{
                                       background: pConfig.color,
-                                      opacity: c.priority === "High" ? 1 : 0.55,
+                                      opacity: isUrgent(c) ? 1 : 0.55,
                                     }}
                                   />
 
                                   <div className="flex items-start gap-3">
                                     <div
                                       className={`flex h-12 w-12 shrink-0 flex-col items-center justify-center rounded-2xl ${
-                                        c.priority === "High"
+                                        isUrgent(c)
                                           ? "bg-rose-50 text-rose-700"
                                           : "bg-teal-50 text-teal-700"
                                       }`}
@@ -985,13 +994,13 @@ function TechnicianDashboard() {
                                           {sConfig.label || c.status.toUpperCase()}
                                         </span>
 
-                                        {c.priority === "High" && (
+                                        {isUrgent(c) && (
                                           <span
                                             className="inline-flex items-center gap-1 rounded-full px-2 py-[3px] text-[9.5px] font-extrabold tracking-wide"
                                             style={{ background: pConfig.bg, color: pConfig.text }}
                                           >
                                             <AlertOctagon size={9} />
-                                            CRITICAL
+                                            {pConfig.label}
                                           </span>
                                         )}
 
@@ -1070,7 +1079,7 @@ function TechnicianDashboard() {
                     )}
 
                     {/* empty */}
-                    {!loading && filtered.length === 0 && (
+                    {!loading && !loadError && filtered.length === 0 && (
                       <motion.div
                         initial={{ opacity: 0 }}
                         animate={{ opacity: 1 }}
@@ -1113,17 +1122,7 @@ function TechnicianDashboard() {
                 <p className="text-[10px] font-bold uppercase tracking-wide text-slate-400">
                   Quick actions
                 </p>
-                <div className="mt-2.5 grid grid-cols-2 gap-2">
-                  <button
-                    type="button"
-                    onClick={() => navigate("/technician/radar")}
-                    className="flex flex-col items-center gap-1.5 rounded-2xl bg-teal-50 px-2 py-3 text-[12px] font-bold text-teal-800 transition hover:-translate-y-0.5 hover:bg-teal-100"
-                  >
-                    <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-teal-500 text-white">
-                      <Radar size={17} />
-                    </span>
-                    Radar
-                  </button>
+                <div className="mt-2.5 grid">
                   <button
                     type="button"
                     onClick={() => navigate("/technician/settings")}
@@ -1184,18 +1183,13 @@ function TechnicianDashboard() {
 
         {/* ══ MOBILE DOCK ══ */}
         <nav className="fixed inset-x-3 bottom-[calc(0.75rem+env(safe-area-inset-bottom))] z-30 mx-auto max-w-md sm:hidden">
-          <div className="grid grid-cols-4 rounded-[26px] bg-white px-2 py-2 shadow-[0_12px_36px_-10px_rgba(11,127,140,0.5)]">
+          <div className="grid grid-cols-3 rounded-[26px] bg-white px-2 py-2 shadow-[0_12px_36px_-10px_rgba(11,127,140,0.5)]">
             {[
               {
                 label: "Jobs",
                 icon: Home,
                 active: true,
                 onClick: () => window.scrollTo({ top: 0, behavior: "smooth" }),
-              },
-              {
-                label: "Radar",
-                icon: Radar,
-                onClick: () => navigate("/technician/radar"),
               },
               {
                 label: "Settings",

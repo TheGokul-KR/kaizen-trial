@@ -1,3 +1,4 @@
+import TicketEvidence from "../components/TicketEvidence";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { showTicketFeedback } from "../components/ticketFeedback";
 import BrandLoader from "../components/BrandLoader";
@@ -23,7 +24,6 @@ import {
   Send,
   ShieldCheck,
   Upload,
-  Video,
   Wrench,
   Zap,
   X,
@@ -31,7 +31,6 @@ import {
 } from "lucide-react";
 import api from "../services/api";
 import { prepareEvidencePhoto } from "../services/evidenceMedia";
-import { apiBaseUrl } from "../services/apiBase";
 import { toast } from "react-toastify";
 import { getSocket } from "../services/socket";
 
@@ -72,32 +71,6 @@ const isPast = (value) => {
   const date = new Date(value);
 
   return !Number.isNaN(date.getTime()) && date.getTime() < Date.now();
-};
-
-const normalizeUrl = (attachment) => {
-  if (!attachment) return "";
-  const direct = typeof attachment === "string" ? attachment : (
-    attachment.url || attachment.secure_url || attachment.secureUrl || attachment.path || attachment.location
-  );
-  if (typeof direct !== "string") return "";
-  if (/^https?:\/\//i.test(direct)) return direct;
-
-  const base = apiBaseUrl.replace(/\/api\/?$/, "");
-  if (direct.startsWith("/api/complaints/evidence/")) return base + direct;
-  const filename = direct.replace(/^\/+/, "").replace(/^uploads\//, "");
-  return `${base}/uploads/${filename}`;
-};
-
-const isVideoAttachment = (attachment) => {
-  const resourceType = String(
-    attachment?.resourceType || attachment?.resource_type || ""
-  ).toLowerCase();
-
-  const mime = String(
-    attachment?.mimeType || attachment?.mimetype || attachment?.type || ""
-  ).toLowerCase();
-
-  return resourceType === "video" || mime.startsWith("video/");
 };
 
 const humanFileSize = (bytes) => {
@@ -149,18 +122,6 @@ const getEvidence = (ticket) => {
 
   if (Array.isArray(ticket?.repairImages)) {
     return ticket.repairImages;
-  }
-
-  return [];
-};
-
-const getOriginalAttachments = (ticket) => {
-  if (Array.isArray(ticket?.attachments)) {
-    return ticket.attachments;
-  }
-
-  if (Array.isArray(ticket?.images)) {
-    return ticket.images;
   }
 
   return [];
@@ -364,7 +325,6 @@ function TechnicianComplaintView() {
     return technicianId ? "technician-resolution-" + technicianId + "-" + id : null;
   }, [id]);
 
-  const [preview, setPreview] = useState(null);
 
   const [loadError, setLoadError] = useState("");
   const ticketRequest = useRef(null);
@@ -476,11 +436,6 @@ function TechnicianComplaintView() {
 
   const evidence = useMemo(() => getEvidence(complaint), [complaint]);
   const repairPhotoSlots = complaint?.repairPhotoSlots ?? Math.max(0, 2 - evidence.length);
-
-  const originalAttachments = useMemo(
-    () => getOriginalAttachments(complaint),
-    [complaint]
-  );
 
   const canStart =
     isAssignedToMe &&
@@ -1201,70 +1156,12 @@ function TechnicianComplaintView() {
                   </div>
                 )}
 
-                {originalAttachments.length > 0 && (
-                  <div className="mt-5 border-t border-slate-100 pt-4">
-                    <p className="mb-2.5 text-[10.5px] font-bold text-slate-400">
-                      Original evidence
-                    </p>
-                    <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-3">
-                      {originalAttachments.map((attachment, index) => {
-                        const url = normalizeUrl(attachment);
-
-                        if (!url) {
-                          return null;
-                        }
-
-                        const video = isVideoAttachment(attachment);
-
-                        return (
-                          <motion.button
-                            key={`${url}-${index}`}
-                            type="button"
-                            whileHover={{ y: -3 }}
-                            whileTap={{ scale: 0.97 }}
-                            onClick={() =>
-                              setPreview({
-                                url,
-                                video,
-                                name: attachment.originalName || `Evidence ${index + 1}`,
-                              })
-                            }
-                            className="group relative aspect-[1.5] overflow-hidden rounded-2xl border border-slate-200 bg-slate-100 shadow-sm"
-                          >
-                            {video ? (
-                              <video
-                                src={url}
-                                muted
-                                preload="metadata"
-                                className="h-full w-full object-cover transition duration-500 group-hover:scale-110"
-                              />
-                            ) : (
-                              <img
-                                src={url}
-                                alt={attachment.originalName || "Ticket evidence"}
-                                className="h-full w-full object-cover transition duration-500 group-hover:scale-110"
-                              />
-                            )}
-                            <span className="absolute inset-0 flex items-center justify-center bg-gradient-to-t from-black/50 to-transparent opacity-80 transition group-hover:opacity-100">
-                              {video ? (
-                                <Video size={18} color="#fff" />
-                              ) : (
-                                <ImageIcon size={18} color="#fff" />
-                              )}
-                            </span>
-                          </motion.button>
-                        );
-                      })}
-                    </div>
-                  </div>
-                )}
               </motion.section>
 
+              <TicketEvidence key={complaint._id} ticket={complaint} className={CARD} />
+
               {/* resolution evidence */}
-              {(canUploadEvidence ||
-                evidence.length > 0 ||
-                complaint.status === "Resolution Submitted" ||
-                complaint.status === "Completed") && (
+              {canUploadEvidence && (
                 <motion.section {...rise(0.15)} className={CARD}>
                   <SectionHead
                     kicker="Resolution evidence"
@@ -1274,155 +1171,91 @@ function TechnicianComplaintView() {
                     tone="violet"
                   />
 
-                  {canUploadEvidence && (
-                    <>
-                      <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
-                        <label className="group flex cursor-pointer items-center justify-center gap-2 rounded-2xl border border-violet-200 bg-violet-50 px-3 py-3.5 text-center text-[12px] font-bold text-violet-700 transition hover:-translate-y-0.5 hover:bg-violet-100 active:scale-[0.98]">
-                          <input
-                            type="file"
-                            accept="image/jpeg,image/png,image/webp"
-                            multiple
-                            capture="environment"
-                            disabled={preparingRepairMedia || actionLoading || repairFiles.length >= repairPhotoSlots}
-                            onChange={handleRepairFiles}
-                            className="hidden"
-                          />
-                          <ImageIcon size={17} /> Take photo
-                        </label>
-                        <label className="flex cursor-pointer items-center justify-center gap-2 rounded-2xl border-2 border-dashed border-slate-300 bg-white px-3 py-4 text-center text-[12px] font-bold text-slate-700 transition hover:border-violet-400 hover:bg-violet-50 active:scale-[0.99] sm:col-span-2">
-                          <input
-                            type="file"
-                            accept="image/jpeg,image/png,image/webp"
-                            multiple
-                            disabled={preparingRepairMedia || actionLoading || repairFiles.length >= repairPhotoSlots}
-                            onChange={handleRepairFiles}
-                            className="hidden"
-                          />
-                          <Upload size={17} /> Choose photos
-                        </label>
-                      </div>
-                      <p className="mt-2 text-[10.5px] leading-relaxed text-slate-500">
-                        Up to 2 repair photos per ticket, 1 MB each. {repairPhotoSlots === 0 ? "This ticket has reached its evidence limit." : ""}
-                      </p>
+                  <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+                    <label className="group flex cursor-pointer items-center justify-center gap-2 rounded-2xl border border-violet-200 bg-violet-50 px-3 py-3.5 text-center text-[12px] font-bold text-violet-700 transition hover:-translate-y-0.5 hover:bg-violet-100 active:scale-[0.98]">
+                      <input
+                        type="file"
+                        accept="image/jpeg,image/png,image/webp"
+                        multiple
+                        capture="environment"
+                        disabled={preparingRepairMedia || actionLoading || repairFiles.length >= repairPhotoSlots}
+                        onChange={handleRepairFiles}
+                        className="hidden"
+                      />
+                      <ImageIcon size={17} /> Take photo
+                    </label>
+                    <label className="flex cursor-pointer items-center justify-center gap-2 rounded-2xl border-2 border-dashed border-slate-300 bg-white px-3 py-4 text-center text-[12px] font-bold text-slate-700 transition hover:border-violet-400 hover:bg-violet-50 active:scale-[0.99] sm:col-span-2">
+                      <input
+                        type="file"
+                        accept="image/jpeg,image/png,image/webp"
+                        multiple
+                        disabled={preparingRepairMedia || actionLoading || repairFiles.length >= repairPhotoSlots}
+                        onChange={handleRepairFiles}
+                        className="hidden"
+                      />
+                      <Upload size={17} /> Choose photos
+                    </label>
+                  </div>
+                  <p className="mt-2 text-[10.5px] leading-relaxed text-slate-500">
+                    Up to 2 repair photos per ticket, 1 MB each. {repairPhotoSlots === 0 ? "This ticket has reached its evidence limit." : ""}
+                  </p>
 
-                      {preparingRepairMedia && <p className="text-xs text-slate-600" role="status">Preparing photos…</p>}
+                  {preparingRepairMedia && <p className="text-xs text-slate-600" role="status">Preparing photos…</p>}
 
-                      <AnimatePresence initial={false}>
-                        {repairFiles.length > 0 && (
-                          <motion.div
-                            initial={{ opacity: 0, height: 0 }}
-                            animate={{ opacity: 1, height: "auto" }}
-                            exit={{ opacity: 0, height: 0 }}
-                            className="overflow-hidden"
-                          >
-                            <div className="mt-3">
-                              <p className="mb-2 text-[10.5px] font-bold text-slate-400">
-                                Selected files · {repairFiles.length}
-                              </p>
+                  <AnimatePresence initial={false}>
+                    {repairFiles.length > 0 && (
+                      <motion.div
+                        initial={{ opacity: 0, height: 0 }}
+                        animate={{ opacity: 1, height: "auto" }}
+                        exit={{ opacity: 0, height: 0 }}
+                        className="overflow-hidden"
+                      >
+                        <div className="mt-3">
+                          <p className="mb-2 text-[10.5px] font-bold text-slate-400">
+                            Selected files · {repairFiles.length}
+                          </p>
 
-                              <div className="space-y-1.5">
-                                <AnimatePresence initial={false}>
-                                  {repairFiles.map((file, index) => (
-                                    <motion.div
-                                      key={`${file.name}-${file.lastModified}`}
-                                      layout
-                                      initial={{ opacity: 0, x: -14 }}
-                                      animate={{ opacity: 1, x: 0 }}
-                                      exit={{ opacity: 0, x: 14 }}
-                                      className="flex items-center justify-between gap-3 rounded-2xl border border-slate-200 bg-slate-50 px-3 py-2.5"
-                                    >
-                                      <div className="flex min-w-0 items-center gap-2.5">
-                                        <FilePreview file={file} />
-                                        <div className="min-w-0">
-                                          <p className="truncate text-[12px] font-semibold text-slate-700">{file.name}</p>
-                                          <p className="mt-0.5 text-[10px] text-slate-400">{humanFileSize(file.size)}</p>
-                                        </div>
-                                      </div>
+                          <div className="space-y-1.5">
+                            <AnimatePresence initial={false}>
+                              {repairFiles.map((file, index) => (
+                                <motion.div
+                                  key={`${file.name}-${file.lastModified}`}
+                                  layout
+                                  initial={{ opacity: 0, x: -14 }}
+                                  animate={{ opacity: 1, x: 0 }}
+                                  exit={{ opacity: 0, x: 14 }}
+                                  className="flex items-center justify-between gap-3 rounded-2xl border border-slate-200 bg-slate-50 px-3 py-2.5"
+                                >
+                                  <div className="flex min-w-0 items-center gap-2.5">
+                                    <FilePreview file={file} />
+                                    <div className="min-w-0">
+                                      <p className="truncate text-[12px] font-semibold text-slate-700">{file.name}</p>
+                                      <p className="mt-0.5 text-[10px] text-slate-400">{humanFileSize(file.size)}</p>
+                                    </div>
+                                  </div>
 
-                                      <button
-                                        type="button"
-                                        onClick={() =>
-                                          setRepairFiles((current) =>
-                                            current.filter((_, i) => i !== index)
-                                          )
-                                        }
-                                        aria-label="Remove file"
-                                        disabled={preparingRepairMedia || actionLoading}
-                                        className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-slate-200 bg-white text-slate-400 transition hover:border-red-200 hover:text-red-500"
-                                      >
-                                        <X size={13} />
-                                      </button>
-                                    </motion.div>
-                                  ))}
-                                </AnimatePresence>
-                              </div>
-                            </div>
-                          </motion.div>
-                        )}
-                      </AnimatePresence>
-                    </>
-                  )}
+                                  <button
+                                    type="button"
+                                    onClick={() =>
+                                      setRepairFiles((current) =>
+                                        current.filter((_, i) => i !== index)
+                                      )
+                                    }
+                                    aria-label="Remove file"
+                                    disabled={preparingRepairMedia || actionLoading}
+                                    className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-slate-200 bg-white text-slate-400 transition hover:border-red-200 hover:text-red-500"
+                                  >
+                                    <X size={13} />
+                                  </button>
+                                </motion.div>
+                              ))}
+                            </AnimatePresence>
+                          </div>
+                        </div>
+                      </motion.div>
+                    )}
+                  </AnimatePresence>
 
-                  {evidence.length > 0 && (
-                    <div className="mt-5">
-                      <p className="mb-2.5 text-[10.5px] font-bold text-slate-400">
-                        Uploaded evidence · {evidence.length}
-                      </p>
-
-                      <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-3">
-                        {evidence.map((attachment, index) => {
-                          const url = normalizeUrl(attachment);
-
-                          if (!url) {
-                            return null;
-                          }
-
-                          const video = isVideoAttachment(attachment);
-
-                          return (
-                            <motion.button
-                              key={`${url}-${index}`}
-                              type="button"
-                              whileHover={{ y: -3 }}
-                              whileTap={{ scale: 0.97 }}
-                              onClick={() =>
-                                setPreview({
-                                  url,
-                                  video,
-                                  name:
-                                    attachment.originalName ||
-                                    `Resolution evidence ${index + 1}`,
-                                })
-                              }
-                              className="group relative aspect-[1.35] overflow-hidden rounded-2xl border border-slate-200 bg-slate-100 shadow-sm"
-                            >
-                              {video ? (
-                                <video
-                                  src={url}
-                                  muted
-                                  preload="metadata"
-                                  className="h-full w-full object-cover transition duration-500 group-hover:scale-110"
-                                />
-                              ) : (
-                                <img
-                                  src={url}
-                                  alt={attachment.originalName || "Resolution evidence"}
-                                  className="h-full w-full object-cover transition duration-500 group-hover:scale-110"
-                                />
-                              )}
-                              <span className="absolute bottom-1.5 left-1.5 flex h-7 w-7 items-center justify-center rounded-lg bg-black/55 backdrop-blur">
-                                {video ? (
-                                  <Video size={14} color="#fff" />
-                                ) : (
-                                  <ImageIcon size={14} color="#fff" />
-                                )}
-                              </span>
-                            </motion.button>
-                          );
-                        })}
-                      </div>
-                    </div>
-                  )}
                 </motion.section>
               )}
 
@@ -1748,55 +1581,6 @@ function TechnicianComplaintView() {
           )}
         </AnimatePresence>
 
-        {/* ══ PREVIEW ══ */}
-        <AnimatePresence>
-          {preview && (
-            <motion.div
-              initial={{ opacity: 0 }}
-              animate={{ opacity: 1 }}
-              exit={{ opacity: 0 }}
-              onClick={() => setPreview(null)}
-              className="fixed inset-0 z-[200] flex items-center justify-center bg-slate-950/85 p-5 backdrop-blur-md"
-            >
-              <button
-                type="button"
-                onClick={() => setPreview(null)}
-                aria-label="Close preview"
-                className="absolute right-4 top-4 flex h-11 w-11 items-center justify-center rounded-xl border border-white/20 bg-white/10 text-white transition hover:bg-white/20"
-              >
-                <X size={18} />
-              </button>
-
-              <motion.div
-                initial={{ opacity: 0, scale: 0.92 }}
-                animate={{ opacity: 1, scale: 1 }}
-                exit={{ opacity: 0, scale: 0.92 }}
-                transition={{ type: "spring", damping: 26, stiffness: 260 }}
-                onClick={(event) => event.stopPropagation()}
-                className="flex max-h-[90vh] w-full max-w-[1000px] flex-col items-center gap-2.5"
-              >
-                {preview.video ? (
-                  <video
-                    src={preview.url}
-                    controls
-                    autoPlay
-                    className="max-h-[82vh] max-w-full rounded-2xl bg-black shadow-2xl"
-                  />
-                ) : (
-                  <img
-                    src={preview.url}
-                    alt={preview.name || "Preview"}
-                    className="max-h-[82vh] max-w-full rounded-2xl bg-black object-contain shadow-2xl"
-                  />
-                )}
-
-                {preview.name && (
-                  <p className="text-center text-[11px] text-white/70">{preview.name}</p>
-                )}
-              </motion.div>
-            </motion.div>
-          )}
-        </AnimatePresence>
       </div>
     </>
   );

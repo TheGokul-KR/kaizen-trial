@@ -1,3 +1,4 @@
+import { optionalStaffPhoneHint, optionalStaffPhonePattern } from "../utils/staffDetails";
 import { useEffect, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import {
@@ -128,7 +129,7 @@ export default function AdminAdministratorForm() {
           const legacy = profile === "Oversight" && permissions.some((key) => !baseline.has(key));
           setCurrentAdmin(adminAccess);
           setCatalogue({ permissionProfiles, customTicketActions });
-          setSavedAccess({ profile, permissions, legacy });
+          setSavedAccess({ profile, permissions, legacy, phone: administrator.phone || "" });
           setForm({
             name: administrator.name || "",
             email: administrator.email || "",
@@ -393,6 +394,8 @@ export default function AdminAdministratorForm() {
                   className={`${FIELD} mt-1.5`}
                   type="tel"
                   maxLength={20}
+                  pattern={editing && form.phone === savedAccess?.phone ? undefined : optionalStaffPhonePattern}
+                  title={optionalStaffPhoneHint}
                   value={form.phone}
                   onChange={(e) => setForm({ ...form, phone: e.target.value })}
                 />

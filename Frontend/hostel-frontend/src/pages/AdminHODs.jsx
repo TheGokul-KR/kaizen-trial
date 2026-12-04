@@ -1,3 +1,4 @@
+import { optionalStaffPhoneHint, optionalStaffPhonePattern } from "../utils/staffDetails";
 import { useEffect, useMemo, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { motion, AnimatePresence } from "framer-motion";
@@ -150,6 +151,9 @@ function Field({
   type = "text",
   required = false,
   disabled = false,
+  maxLength,
+  pattern,
+  title,
 }) {
   return (
     <div className="space-y-1.5">
@@ -165,6 +169,9 @@ function Field({
         placeholder={placeholder}
         required={required}
         disabled={disabled}
+        maxLength={maxLength}
+        pattern={pattern}
+        title={title}
         className="h-12 w-full rounded-2xl bg-[#eaf7f6] px-4 text-sm font-medium text-slate-800 outline-none transition placeholder:text-slate-400 focus:bg-white focus:ring-2 focus:ring-teal-500/40 disabled:cursor-not-allowed disabled:opacity-60"
       />
     </div>
@@ -1169,6 +1176,7 @@ const permanentlyDeleteHOD = async (hod) => {
                         updateForm("name", value)
                       }
                       placeholder="Enter full name"
+                      maxLength={100}
                       required
                     />
 
@@ -1179,6 +1187,7 @@ const permanentlyDeleteHOD = async (hod) => {
                         updateForm("facultyId", value)
                       }
                       placeholder="e.g. FAC-CSE-001"
+                      maxLength={40}
                       required
                     />
                   </div>
@@ -1192,6 +1201,7 @@ const permanentlyDeleteHOD = async (hod) => {
                       }
                       placeholder="hod@example.com"
                       type="email"
+                      maxLength={254}
                       required
                     />
 
@@ -1203,6 +1213,9 @@ const permanentlyDeleteHOD = async (hod) => {
                       }
                       placeholder="Phone number"
                       type="tel"
+                      maxLength={20}
+                      pattern={editingHOD && form.phone === (editingHOD.phone || "") ? undefined : optionalStaffPhonePattern}
+                      title={optionalStaffPhoneHint}
                     />
                   </div>
 
@@ -1255,6 +1268,7 @@ const permanentlyDeleteHOD = async (hod) => {
                         updateForm("academicYear", value)
                       }
                       placeholder="e.g. 2026-27"
+                      maxLength={24}
                     />
                   </div>
 
