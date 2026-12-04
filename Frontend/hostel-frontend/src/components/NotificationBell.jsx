@@ -1,327 +1,181 @@
-import { useState } from "react";
-import { useNavigate } from "react-router-dom";
+import { useEffect, useId, useMemo, useRef, useState } from "react";
+import { createPortal } from "react-dom";
+import { Link } from "react-router-dom";
+import { Bell, CheckCheck, ChevronRight, X } from "lucide-react";
 
-function NotificationBell({ complaints = [] }) {
-  const [open, setOpen]       = useState(false);
-  const [seenIds, setSeenIds] = useState(() =>
-    JSON.parse(localStorage.getItem("seen_notifications") || "[]")
-  );
-  const navigate = useNavigate();
+const storageKey = "seen_notifications";
+const dateFormat = new Intl.DateTimeFormat("en-IN", { dateStyle: "medium", timeStyle: "short" });
+const statusTones = {
+  Assigned: "bg-teal-100 text-teal-900",
+  Accepted: "bg-sky-100 text-sky-900",
+  "In Progress": "bg-sky-100 text-sky-900",
+  "Resolution Submitted": "bg-violet-100 text-violet-900",
+  "Resolution Rejected": "bg-rose-100 text-rose-900",
+  Completed: "bg-emerald-100 text-emerald-900",
+  Closed: "bg-slate-100 text-slate-700",
+};
 
-  // Use the complaints passed from dashboard — no extra API call
-  const items = [...complaints]
+function readSeenIds() {
+  try {
+    const saved = JSON.parse(localStorage.getItem(storageKey) || "[]");
+    return new Set(Array.isArray(saved) ? saved : []);
+  } catch {
+    return new Set();
+  }
+}
+
+export default function NotificationBell({ complaints = [] }) {
+  const [open, setOpen] = useState(false);
+  const [seenIds, setSeenIds] = useState(readSeenIds);
+  const trigger = useRef(null);
+  const closeButton = useRef(null);
+  const panel = useRef(null);
+  const panelId = useId();
+  const headingId = useId();
+
+  const items = useMemo(() => [...complaints]
     .sort((a, b) => new Date(b.createdAt) - new Date(a.createdAt))
-    .slice(0, 10);
+    .slice(0, 10), [complaints]);
+  const unread = items.filter(ticket => !seenIds.has(ticket._id)).length;
 
-  const unread = items.filter(c => !seenIds.includes(c._id));
+  function markSeen(ids) {
+    const next = new Set([...seenIds, ...ids]);
+    setSeenIds(next);
+    try {
+      localStorage.setItem(storageKey, JSON.stringify([...next]));
+    } catch {
+      // Keep the read state for this visit if browser storage is unavailable.
+    }
+  }
 
-  const markSeen = (id) => {
-    const updated = [...new Set([...seenIds, id])];
-    setSeenIds(updated);
-    localStorage.setItem("seen_notifications", JSON.stringify(updated));
-  };
-
-  const handleOpen = (id) => {
-    markSeen(id);
+  function closePanel() {
     setOpen(false);
-    navigate(`/technician/complaint/${id}`);
-  };
+    trigger.current?.focus();
+  }
 
-  const markAllSeen = () => {
-    const updated = [...new Set([...seenIds, ...items.map(c => c._id)])];
-    setSeenIds(updated);
-    localStorage.setItem("seen_notifications", JSON.stringify(updated));
-  };
+  useEffect(() => {
+    if (!open) return;
+    function positionPanel() {
+      const bounds = trigger.current?.getBoundingClientRect();
+      if (!bounds || !panel.current) return;
+      const top = Math.max(8, bounds.bottom + 10);
+      const right = Math.min(window.innerWidth - panel.current.offsetWidth - 12, window.innerWidth - bounds.right);
+      panel.current.style.setProperty("--notifications-top", top + "px");
+      panel.current.style.right = Math.max(12, right) + "px";
+    }
 
-  const statusColor = (s) => {
-    if (s === "Pending")     return "#f59e0b";
-    if (s === "In Progress") return "#38bdf8";
-    if (s === "Resolved")    return "#22c55e";
-    return "#666";
-  };
+    function onKeyDown(event) {
+      if (event.key === "Escape") {
+        event.preventDefault();
+        setOpen(false);
+        trigger.current?.focus();
+      }
+    }
 
-  const timeAgo = (date) => {
-    if (!date) return "";
-    const diff = new Date() - new Date(date);
-    const mins = Math.floor(diff / 60000);
-    const hrs  = Math.floor(mins / 60);
-    const days = Math.floor(hrs / 24);
-    if (days > 0) return `${days}d ago`;
-    if (hrs > 0)  return `${hrs}h ago`;
-    return `${mins}m ago`;
-  };
+    positionPanel();
+    closeButton.current?.focus();
+    window.addEventListener("resize", positionPanel);
+    window.addEventListener("scroll", positionPanel, { passive: true });
+    document.addEventListener("keydown", onKeyDown);
+    return () => {
+      window.removeEventListener("resize", positionPanel);
+      window.removeEventListener("scroll", positionPanel);
+      document.removeEventListener("keydown", onKeyDown);
+    };
+  }, [open]);
 
   return (
-    <div style={{ position: "relative" }}>
-      {/* Bell button */}
+    <>
       <button
-        onClick={() => setOpen(o => !o)}
-        style={{
-          width: "36px",
-          height: "36px",
-          background: open ? "rgba(251,146,60,0.12)" : "rgba(255,255,255,0.04)",
-          border: `1px solid ${open ? "rgba(251,146,60,0.4)" : "rgba(255,255,255,0.08)"}`,
-          borderRadius: "10px",
-          display: "flex",
-          alignItems: "center",
-          justifyContent: "center",
-          cursor: "pointer",
-          position: "relative",
-          transition: "all 0.15s",
-          flexShrink: 0
-        }}
-        onMouseEnter={e => {
-          if (!open) {
-            e.currentTarget.style.borderColor = "rgba(251,146,60,0.4)";
-            e.currentTarget.style.background = "rgba(251,146,60,0.08)";
-          }
-        }}
-        onMouseLeave={e => {
-          if (!open) {
-            e.currentTarget.style.borderColor = "rgba(255,255,255,0.08)";
-            e.currentTarget.style.background = "rgba(255,255,255,0.04)";
-          }
-        }}
+        ref={trigger}
+        type="button"
+        aria-label={unread ? `Notifications, ${unread} unread` : "Notifications"}
+        aria-expanded={open}
+        aria-controls={open ? panelId : undefined}
+        onClick={() => setOpen(!open)}
+        className={`relative grid h-10 w-10 shrink-0 place-items-center rounded-xl border transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-teal-600 ${open ? "border-teal-300 bg-teal-50 text-teal-800" : "border-slate-200 bg-white text-slate-600 hover:border-teal-300 hover:bg-teal-50 hover:text-teal-800"}`}
       >
-        <span style={{ fontSize: "15px", lineHeight: 1 }}>🔔</span>
-        {unread.length > 0 && (
-          <span style={{
-            position: "absolute",
-            top: "-4px",
-            right: "-4px",
-            background: "#ff4444",
-            color: "#fff",
-            fontSize: "8px",
-            fontWeight: 700,
-            fontFamily: "'Space Mono', monospace",
-            borderRadius: "999px",
-            padding: "1px 5px",
-            minWidth: "16px",
-            textAlign: "center",
-            lineHeight: "14px",
-            border: "1.5px solid #0a0a0f"
-          }}>
-            {unread.length}
+        <Bell size={18} aria-hidden="true" />
+        {unread > 0 && (
+          <span aria-hidden="true" className="absolute -right-1 -top-1 min-w-4 rounded-full border-2 border-white bg-teal-700 px-1 text-[10px] font-bold leading-4 text-white">
+            {unread}
           </span>
         )}
       </button>
 
-      {/* Dropdown */}
-      {open && (
+      {open && createPortal(
         <>
-          {/* Backdrop */}
-          <div
-            style={{ position: "fixed", inset: 0, zIndex: 140 }}
-            onClick={() => setOpen(false)}
-          />
-
-          {/* Panel */}
-          <div style={{
-            position: "fixed",
-            top: "68px",
-            right: "12px",
-            width: "300px",
-            background: "#0f0f17",
-            border: "1px solid rgba(251,146,60,0.2)",
-            borderRadius: "16px",
-            zIndex: 150,
-            maxHeight: "420px",
-            display: "flex",
-            flexDirection: "column",
-            boxShadow: "0 24px 60px rgba(0,0,0,0.6), 0 0 0 1px rgba(251,146,60,0.08)",
-            overflow: "hidden"
-          }}>
-
-            {/* Header */}
-            <div style={{
-              padding: "14px 16px",
-              borderBottom: "1px solid rgba(255,255,255,0.06)",
-              display: "flex",
-              alignItems: "center",
-              justifyContent: "space-between",
-              background: "rgba(251,146,60,0.05)",
-              flexShrink: 0
-            }}>
-              <div>
-                <div style={{
-                  fontFamily: "'Space Mono', monospace",
-                  fontSize: "9px",
-                  color: "#fb923c",
-                  letterSpacing: "0.2em",
-                  fontWeight: 700
-                }}>
-                  NOTIFICATIONS
-                </div>
-                <div style={{
-                  fontFamily: "'Space Mono', monospace",
-                  fontSize: "8px",
-                  color: "#444",
-                  letterSpacing: "0.1em",
-                  marginTop: "2px"
-                }}>
-                  {unread.length > 0 ? `${unread.length} UNREAD` : "ALL CAUGHT UP"}
-                </div>
+          <div aria-hidden="true" className="fixed inset-0 z-[60]" onClick={closePanel} />
+          <section
+            ref={panel}
+            id={panelId}
+            aria-labelledby={headingId}
+            className="fixed right-3 top-[var(--notifications-top,4rem)] z-[61] flex max-h-[min(28rem,calc(100dvh-var(--notifications-top,4rem)-0.75rem-env(safe-area-inset-bottom)))] w-[min(23rem,calc(100vw-1.5rem))] flex-col overflow-hidden rounded-2xl border border-teal-100 bg-white text-slate-900 shadow-[0_22px_50px_-18px_rgba(15,67,75,0.42)]"
+            style={{ fontFamily: "'DM Sans', ui-sans-serif, system-ui, sans-serif" }}
+          >
+            <div className="flex shrink-0 items-center gap-2 border-b border-teal-100 bg-[#eef7f8] px-3 py-2">
+              <div className="grid h-9 w-9 shrink-0 place-items-center rounded-xl bg-teal-100 text-teal-800">
+                <Bell size={17} aria-hidden="true" />
               </div>
-              {unread.length > 0 && (
-                <button
-                  onClick={e => { e.stopPropagation(); markAllSeen(); }}
-                  style={{
-                    fontFamily: "'Space Mono', monospace",
-                    fontSize: "8px",
-                    color: "#fb923c",
-                    background: "rgba(251,146,60,0.1)",
-                    border: "1px solid rgba(251,146,60,0.2)",
-                    borderRadius: "6px",
-                    padding: "4px 8px",
-                    cursor: "pointer",
-                    letterSpacing: "0.1em",
-                    fontWeight: 700
-                  }}
-                >
-                  MARK ALL READ
-                </button>
-              )}
+              <div className="min-w-0 flex-1">
+                <h2 id={headingId} className="text-sm font-extrabold leading-tight">Notifications</h2>
+                <p className="mt-0.5 text-xs text-slate-600" aria-live="polite">
+                  {unread ? `${unread} unread` : "All caught up"}
+                </p>
+              </div>
+              <button ref={closeButton} type="button" onClick={closePanel} aria-label="Close notifications"
+                className="grid h-11 w-11 shrink-0 place-items-center rounded-xl text-slate-600 hover:bg-white hover:text-teal-800 focus-visible:outline focus-visible:outline-2 focus-visible:outline-teal-600">
+                <X size={19} aria-hidden="true" />
+              </button>
             </div>
-
-            {/* Items */}
-            <div style={{ overflowY: "auto", flex: 1 }}>
-              {items.length === 0 ? (
-                <div style={{
-                  padding: "32px 16px",
-                  textAlign: "center",
-                  fontFamily: "'Space Mono', monospace",
-                  fontSize: "9px",
-                  color: "#333",
-                  letterSpacing: "0.2em"
-                }}>
-                  NO ACTIVE JOBS
-                </div>
-              ) : (
-                items.map((c, i) => {
-                  const isUnread = !seenIds.includes(c._id);
-                  const sc = statusColor(c.status);
+            {items.length ? (
+              <ul className="min-h-0 divide-y divide-slate-100 overflow-y-auto overscroll-contain">
+                {items.map(ticket => {
+                  const isUnread = !seenIds.has(ticket._id);
+                  const date = new Date(ticket.createdAt);
+                  const timestamp = Number.isNaN(date.getTime()) ? "" : dateFormat.format(date);
+                  const status = ticket.status || "Updated";
+                  const location = ticket.location?.roomName || ticket.location?.roomNumber || ticket.roomNumber || ticket.location?.area;
                   return (
-                    <div
-                      key={c._id}
-                      onClick={() => handleOpen(c._id)}
-                      style={{
-                        padding: "12px 16px",
-                        borderBottom: i < items.length - 1
-                          ? "1px solid rgba(255,255,255,0.04)"
-                          : "none",
-                        cursor: "pointer",
-                        background: isUnread
-                          ? "rgba(251,146,60,0.04)"
-                          : "transparent",
-                        display: "flex",
-                        alignItems: "center",
-                        gap: "12px",
-                        transition: "background 0.15s"
-                      }}
-                      onMouseEnter={e => e.currentTarget.style.background = "rgba(255,255,255,0.04)"}
-                      onMouseLeave={e => e.currentTarget.style.background = isUnread ? "rgba(251,146,60,0.04)" : "transparent"}
-                    >
-                      {/* Unread dot */}
-                      <div style={{
-                        width: "6px",
-                        height: "6px",
-                        borderRadius: "50%",
-                        background: isUnread ? "#fb923c" : "rgba(255,255,255,0.08)",
-                        flexShrink: 0,
-                        boxShadow: isUnread ? "0 0 6px rgba(251,146,60,0.6)" : "none"
-                      }} />
-
-                      {/* Room chip */}
-                      <div style={{
-                        minWidth: "38px",
-                        height: "38px",
-                        background: "rgba(255,255,255,0.04)",
-                        border: "1px solid rgba(255,255,255,0.07)",
-                        borderRadius: "9px",
-                        display: "flex",
-                        flexDirection: "column",
-                        alignItems: "center",
-                        justifyContent: "center",
-                        flexShrink: 0
-                      }}>
-                        <div style={{
-                          fontFamily: "'Space Mono', monospace",
-                          fontSize: "6px",
-                          color: "#444",
-                          letterSpacing: "0.1em"
-                        }}>RM</div>
-                        <div style={{
-                          fontFamily: "'Space Mono', monospace",
-                          fontSize: "13px",
-                          fontWeight: 700,
-                          color: "#fff",
-                          lineHeight: 1
-                        }}>
-                          {c.roomNumber}
+                    <li key={ticket._id}>
+                      <Link to={`/technician/complaint/${ticket._id}`}
+                        onClick={() => { markSeen([ticket._id]); setOpen(false); }}
+                        className={`flex items-start gap-2.5 px-3 py-3 hover:bg-teal-50 focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-teal-600 ${isUnread ? "bg-teal-50/55" : ""}`}
+                      >
+                        <span className={`mt-1.5 h-2 w-2 shrink-0 rounded-full ${isUnread ? "bg-teal-600" : "bg-slate-200"}`} aria-hidden="true" />
+                        <div className="min-w-0 flex-1">
+                          <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
+                            {isUnread && <span className="sr-only">Unread.</span>}
+                            <span className={`rounded-full px-2 py-0.5 text-[11px] font-semibold ${statusTones[status] || "bg-slate-100 text-slate-700"}`}>{status}</span>
+                            {timestamp && <time dateTime={date.toISOString()} className="text-[11px] text-slate-500">{timestamp}</time>}
+                          </div>
+                          <p className="mt-1.5 line-clamp-2 break-words text-sm font-semibold leading-snug text-slate-800">
+                            {ticket.title || ticket.complaintText || "Maintenance ticket"}
+                          </p>
+                          {(ticket.ticketNumber || location) && (
+                            <p className="mt-1 truncate text-xs text-slate-600">{[ticket.ticketNumber, location].filter(Boolean).join(" · ")}</p>
+                          )}
                         </div>
-                      </div>
-
-                      {/* Content */}
-                      <div style={{ flex: 1, minWidth: 0 }}>
-                        <div style={{ display: "flex", alignItems: "center", gap: "6px", marginBottom: "3px" }}>
-                          <span style={{
-                            fontFamily: "'Space Mono', monospace",
-                            fontSize: "8px",
-                            fontWeight: 700,
-                            color: sc,
-                            letterSpacing: "0.08em"
-                          }}>
-                            {c.status.toUpperCase()}
-                          </span>
-                          <span style={{
-                            fontFamily: "'Space Mono', monospace",
-                            fontSize: "8px",
-                            color: "#333",
-                            marginLeft: "auto"
-                          }}>
-                            {timeAgo(c.createdAt)}
-                          </span>
-                        </div>
-                        <div style={{
-                          fontFamily: "'DM Sans', sans-serif",
-                          fontSize: "12px",
-                          color: isUnread ? "#ccc" : "#555",
-                          overflow: "hidden",
-                          textOverflow: "ellipsis",
-                          whiteSpace: "nowrap",
-                          fontWeight: isUnread ? 500 : 400
-                        }}>
-                          {c.complaintText}
-                        </div>
-                      </div>
-                    </div>
+                        <ChevronRight size={16} className="mt-1 shrink-0 text-teal-600" aria-hidden="true" />
+                      </Link>
+                    </li>
                   );
-                })
-              )}
+                })}
+              </ul>
+            ) : (
+              <p className="px-4 py-7 text-center text-sm text-slate-600">No notifications yet.</p>
+            )}
+            <div className="shrink-0 border-t border-teal-100 bg-white px-3 py-1">
+              <button type="button" onClick={() => markSeen(items.map(ticket => ticket._id))} disabled={!unread}
+                className="flex min-h-11 items-center gap-1.5 rounded-lg px-2 text-xs font-bold text-teal-800 hover:bg-teal-50 focus-visible:outline focus-visible:outline-2 focus-visible:outline-teal-600 disabled:text-slate-500 disabled:hover:bg-transparent">
+                <CheckCheck size={16} aria-hidden="true" />
+                Mark all as read
+              </button>
             </div>
-
-            {/* Footer */}
-            <div style={{
-              padding: "10px 16px",
-              borderTop: "1px solid rgba(255,255,255,0.04)",
-              background: "rgba(0,0,0,0.2)",
-              flexShrink: 0
-            }}>
-              <div style={{
-                fontFamily: "'Space Mono', monospace",
-                fontSize: "8px",
-                color: "#2a2a3a",
-                letterSpacing: "0.15em",
-                textAlign: "center"
-              }}>
-                {items.length} ACTIVE JOB{items.length !== 1 ? "S" : ""} · LIVE SYNC
-              </div>
-            </div>
-          </div>
-        </>
+          </section>
+        </>,
+        document.body
       )}
-    </div>
+    </>
   );
 }
-
-export default NotificationBell;
