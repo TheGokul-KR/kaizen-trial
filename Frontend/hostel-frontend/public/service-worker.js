@@ -1,4 +1,4 @@
-const CACHE_NAME = "kaizen-maintenance-v17";
+const CACHE_NAME = "kaizen-maintenance-v18";
 const STATIC_ASSETS = [
   "/",
   "/manifest.json",
@@ -75,6 +75,7 @@ self.addEventListener("fetch", (event) => {
 
   // Keep live responses and signed attachments out of the app cache.
   if (/^\/(?:api|socket\.io|uploads|\.well-known)(?:\/|$)/i.test(url.pathname)) return;
+  if (url.searchParams.has("_kaizen_shell")) return;
 
 // Navigation: network first with timeout and offline fallback.
 if (request.mode === "navigate") {
@@ -82,7 +83,7 @@ if (request.mode === "navigate") {
     (async () => {
       try {
 const response = await Promise.race([
-  fetch(request),
+  fetch(request, { cache: "no-cache" }),
   new Promise((_, reject) =>
     setTimeout(() => reject(new Error("Navigation timeout")), 4000)
   ),

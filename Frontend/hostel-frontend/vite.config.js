@@ -1,4 +1,4 @@
-import { createHash } from "node:crypto";
+import { createHash, randomUUID } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -22,6 +22,18 @@ export default defineConfig(({ command }) => ({
           'rel="stylesheet"', 'rel="stylesheet" media="print" data-kaizen-style'
         )).replace("<!-- kaizen-intro-head -->", () => `<style>${css}</style>`)
           .replace("<!-- kaizen-intro-body -->", () => `${markup}<script>${script}</script>`);
+      },
+    },
+  }, {
+    name: "kaizen-web-release",
+    apply: "build",
+    generateBundle: {
+      order: "post",
+      handler(_options, bundle) {
+        const html = bundle["index.html"];
+        const release = randomUUID();
+        html.source = String(html.source).replace("</head>", `<meta name="kaizen-release" content="${release}">\n</head>`);
+        this.emitFile({ type: "asset", fileName: ".well-known/kaizen-release.json", source: JSON.stringify({ release }) });
       },
     },
   }],

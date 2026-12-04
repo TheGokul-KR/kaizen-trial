@@ -130,7 +130,11 @@ public final class KaizenLauncherActivity extends Activity {
         super.onNewIntent(intent);
         setIntent(intent);
         Uri link = intent.getData();
-        if (Intent.ACTION_VIEW.equals(intent.getAction()) && isAppPage(link)) openPage(link);
+        if (Intent.ACTION_VIEW.equals(intent.getAction()) && isAppPage(link)) {
+            openPage(link);
+        } else if (Intent.ACTION_MAIN.equals(intent.getAction()) && pageReady && isAppPage(currentPage())) {
+            page.evaluateJavascript("window.dispatchEvent(new Event('kaizen-check-release'))", null);
+        }
     }
 
     @Override
@@ -191,7 +195,8 @@ public final class KaizenLauncherActivity extends Activity {
             startWebView();
             return;
         }
-        if (page == null) {
+        boolean initialLoad = page == null;
+        if (initialLoad) {
             try {
                 createWebView();
             } catch (RuntimeException unavailable) {
@@ -200,7 +205,10 @@ public final class KaizenLauncherActivity extends Activity {
                 return;
             }
         }
-        page.loadUrl(url.toString());
+        Uri destination = initialLoad && url.getEncodedQuery() == null
+                ? url.buildUpon().appendQueryParameter("_kaizen_shell", getString(R.string.kaizen_release_version)).build()
+                : url;
+        page.loadUrl(destination.toString(), Collections.singletonMap("Cache-Control", "no-cache"));
     }
 
     private void startWebView() {
@@ -241,7 +249,8 @@ public final class KaizenLauncherActivity extends Activity {
         settings.setJavaScriptEnabled(true);
         settings.setDomStorageEnabled(true);
         settings.setSupportZoom(false);
-        settings.setUserAgentString(settings.getUserAgentString() + " KaizenAndroid/1.3.1 KaizenLocalIntro/1");
+        settings.setUserAgentString(settings.getUserAgentString() + " KaizenAndroid/"
+                + getString(R.string.kaizen_release_version) + " KaizenLocalIntro/1");
         settings.setAllowFileAccess(false);
         settings.setAllowContentAccess(false);
         settings.setAllowFileAccessFromFileURLs(false);
