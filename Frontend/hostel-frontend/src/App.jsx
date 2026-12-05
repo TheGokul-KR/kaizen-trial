@@ -31,7 +31,6 @@ const AdminComplaintDetail = lazy(dashboardPageLoaders["/admin/complaints/:id"])
 const AdminManageTechnicians = lazy(dashboardPageLoaders["/admin/technicians"]);
 const AdminHODs = lazy(dashboardPageLoaders["/admin/hods"]);
 const ManagementDashboard = lazy(() => import("./pages/ManagementDashboard"));
-const ManagementAdminManagement = lazy(() => import("./pages/ManagementAdminManagement"));
 
 const TechnicianDashboard = lazy(() => import("./pages/TechnicianDashboard"));
 const TechnicianComplaintView = lazy(dashboardPageLoaders["/technician/complaint/:id"]);
@@ -337,17 +336,9 @@ function App() {
           }
         />
 
-        {/* =====================================================
-            MANAGEMENT REPRESENTATIVE MANAGEMENT
-        ===================================================== */}
-
         <Route
           path="/admin/management"
-          element={
-            <ProtectedRoute allowedRoles={["admin"]}>
-              <ManagementAdminManagement />
-            </ProtectedRoute>
-          }
+          element={<Navigate to="/admin/administrators" replace />}
         />
 
         {/* =====================================================
