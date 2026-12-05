@@ -1,5 +1,6 @@
 import { useEffect, useId, useRef, useState } from "react";
 import { FileText, Play, X } from "lucide-react";
+import api from "../services/api";
 import { apiBaseUrl } from "../services/apiBase";
 
 function getEvidenceFiles(files) {
@@ -16,13 +17,66 @@ function getEvidenceFiles(files) {
     const mime = file?.mimeType || "";
     const type = mime.startsWith("video/") || file?.resourceType === "video" || /\.(mp4|mov|webm|m4v)$/i.test(path) ? "video"
       : mime.startsWith("image/") || file?.resourceType === "image" || /\.(jpe?g|png|webp|gif|avif)$/i.test(path) ? "image" : "file";
-    return [{ url, type, name: file?.originalName || `Evidence ${index + 1}` }];
+    return [{ url, path, type, name: file?.originalName || `Evidence ${index + 1}` }];
   });
 }
 
 const list = (value) => Array.isArray(value) ? value : [];
 
-function EvidenceGroup({ title, description, empty, files, onPreview }) {
+function evidenceGroups(ticket) {
+  return {
+    before: getEvidenceFiles([...list(ticket.attachments), ...list(ticket.images)]),
+    after: getEvidenceFiles([...list(ticket.resolutionAttachments), ...list(ticket.repairImages)]),
+  };
+}
+
+function EvidenceMedia({ file, freshUrl, thumbnail = false }) {
+  const [media, setMedia] = useState({ url: file.url, attempt: 0, status: "ready" });
+  const retrying = useRef(false);
+
+  async function retry(automatic) {
+    if (retrying.current) return;
+    if (automatic && media.attempt > 0) {
+      setMedia({ ...media, status: "failed" });
+      return;
+    }
+    retrying.current = true;
+    setMedia({ ...media, status: "loading" });
+    try {
+      const url = await freshUrl(file.path);
+      const status = automatic && url === media.url ? "failed" : "ready";
+      setMedia({ url, attempt: media.attempt + 1, status });
+    } catch {
+      setMedia({ ...media, status: "failed" });
+    } finally {
+      retrying.current = false;
+    }
+  }
+
+  if (media.status !== "ready") {
+    if (thumbnail) return <FileText className="mx-auto text-slate-500" aria-hidden="true" />;
+    return (
+      <div className="grid min-h-36 place-content-center justify-items-center gap-3 text-center text-sm" role="status">
+        <p>{media.status === "loading" ? "Refreshing evidence…" : "This evidence couldn’t load."}</p>
+        {media.status === "failed" && (
+          <button type="button" onClick={() => void retry(false)} className="min-h-11 rounded-xl border px-4 font-semibold text-teal-800 hover:bg-teal-50">
+            Retry preview
+          </button>
+        )}
+      </div>
+    );
+  }
+
+  const onError = () => void retry(true);
+  return file.type === "video" ? (
+    <video key={media.attempt} src={media.url} controls playsInline onError={onError} className="mx-auto max-h-[72dvh] w-full rounded-lg bg-black" />
+  ) : (
+    <img key={media.attempt} src={media.url} alt={thumbnail ? "" : file.name} loading={thumbnail ? "lazy" : undefined}
+      decoding="async" onError={onError} className={thumbnail ? "h-full w-full object-cover" : "mx-auto max-h-[72dvh] object-contain"} />
+  );
+}
+
+function EvidenceGroup({ title, description, empty, files, onPreview, freshUrl }) {
   return (
     <div className="min-w-0 rounded-2xl border border-slate-200 bg-slate-50 p-3.5">
       <h3 className="text-sm font-bold text-slate-800">{title}</h3>
@@ -40,7 +94,7 @@ function EvidenceGroup({ title, description, empty, files, onPreview }) {
               aria-label={`Preview ${title.toLowerCase()} evidence: ${file.name}`}
               className="relative aspect-square overflow-hidden rounded-xl border border-slate-200 bg-white focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2">
               {file.type === "image" ? (
-                <img src={file.url} alt="" loading="lazy" decoding="async" className="h-full w-full object-cover" />
+                <EvidenceMedia file={file} freshUrl={freshUrl} thumbnail />
               ) : (
                 <span className="flex h-full flex-col items-center justify-center gap-2 p-2 text-xs font-semibold text-slate-700">
                   <Play size={20} aria-hidden="true" />
@@ -55,13 +109,29 @@ function EvidenceGroup({ title, description, empty, files, onPreview }) {
   );
 }
 
-export default function TicketEvidence({ ticket, className = "" }) {
+export default function TicketEvidence({ ticket, className = "", refreshEndpoint }) {
   const heading = useId();
   const previewHeading = useId();
   const dialog = useRef(null);
+  const request = useRef(null);
   const [preview, setPreview] = useState(null);
-  const before = getEvidenceFiles([...list(ticket.attachments), ...list(ticket.images)]);
-  const after = getEvidenceFiles([...list(ticket.resolutionAttachments), ...list(ticket.repairImages)]);
+  const { before, after } = evidenceGroups(ticket);
+
+  async function freshUrl(path) {
+    if (!request.current) {
+      const controller = new AbortController();
+      const response = api.get(refreshEndpoint || `/complaints/${ticket._id}`, { signal: controller.signal })
+        .then(({ data }) => evidenceGroups(data))
+        .finally(() => { request.current = null; });
+      request.current = { controller, response };
+    }
+    const evidence = await request.current.response;
+    const match = [...evidence.before, ...evidence.after].find(file => file.path === path);
+    if (!match) throw new Error("Evidence is no longer available.");
+    return match.url;
+  }
+
+  useEffect(() => () => request.current?.controller.abort(), []);
 
   useEffect(() => {
     if (preview && dialog.current && !dialog.current.open) dialog.current.showModal();
@@ -77,9 +147,9 @@ export default function TicketEvidence({ ticket, className = "" }) {
       <h2 id={heading} className="text-base font-bold text-slate-800">Before &amp; After Evidence</h2>
       <div className="mt-3 grid gap-3 md:grid-cols-2">
         <EvidenceGroup title="Before" description="Photos and videos submitted by the HOD with the complaint."
-          empty="No complaint evidence uploaded." files={before} onPreview={setPreview} />
+          empty="No complaint evidence uploaded." files={before} onPreview={setPreview} freshUrl={freshUrl} />
         <EvidenceGroup title="After" description="Repair evidence submitted by the technician."
-          empty="No repair evidence submitted yet." files={after} onPreview={setPreview} />
+          empty="No repair evidence submitted yet." files={after} onPreview={setPreview} freshUrl={freshUrl} />
       </div>
       <dialog ref={dialog} aria-labelledby={previewHeading}
         onCancel={(event) => { event.preventDefault(); closePreview(); }}
@@ -93,9 +163,7 @@ export default function TicketEvidence({ ticket, className = "" }) {
                 <X size={20} aria-hidden="true" />
               </button>
             </div>
-            {preview.type === "video" ? (
-              <video src={preview.url} controls playsInline className="mx-auto max-h-[72dvh] w-full rounded-lg bg-black" />
-            ) : <img src={preview.url} alt={preview.name} className="mx-auto max-h-[72dvh] object-contain" />}
+            <EvidenceMedia key={preview.url} file={preview} freshUrl={freshUrl} />
           </>
         )}
       </dialog>

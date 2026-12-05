@@ -2,8 +2,8 @@ const Complaint = require("../models/complaint");
 
 const indiaOffsetMs = (5 * 60 + 30) * 60_000;
 const pageSize = 40;
-const finalStatuses = ["Closed", "Cancelled", "Canceled"];
-const terminalEvents = new Set(["TICKET_CLOSED", "TICKET_ARCHIVED", "TICKET_CANCELLED", "TICKET_CANCELED"]);
+const finalStatuses = ["Completed", "Closed", "Cancelled", "Canceled"];
+const terminalEvents = new Set(["TICKET_COMPLETED", "TICKET_CLOSED", "TICKET_ARCHIVED", "TICKET_CANCELLED", "TICKET_CANCELED"]);
 const milestones = {
   "Reported": "createdAt",
   "HOD verified": "hodVerifiedAt",
@@ -34,6 +34,7 @@ function monthBounds(month) {
 function terminalAtStart(ticket, events, start) {
   let transition;
   for (const [at, terminal] of [
+    [ticket.completedAt, true],
     [ticket.closedAt, true],
     [ticket.reopenedAt, false],
     ...events.flatMap(({ action, createdAt }) =>
@@ -43,7 +44,7 @@ function terminalAtStart(ticket, events, start) {
     if (at && at < start && (!transition || at >= transition.at)) transition = { at, terminal };
   }
   if (transition) return transition.terminal;
-  if (ticket.closedAt || events.some(event => terminalEvents.has(event.action))) return false;
+  if (ticket.completedAt || ticket.closedAt || events.some(event => terminalEvents.has(event.action))) return false;
   return (ticket.isDeleted || finalStatuses.includes(ticket.status)) && (!ticket.updatedAt || ticket.updatedAt < start);
 }
 
@@ -116,6 +117,7 @@ async function getMonthlyComplaintReport(req, res) {
       ...milestoneFields.filter(field => field !== "createdAt").map(field => ({ [field]: inMonth })),
       { "technicianHistory.assignedAt": inMonth },
       { "technicianHistory.unassignedAt": inMonth },
+      { completedAt: { $gte: start } },
       { closedAt: { $gte: start } },
       { status: { $nin: finalStatuses }, isDeleted: { $ne: true } },
       { updatedAt: { $gte: start } },

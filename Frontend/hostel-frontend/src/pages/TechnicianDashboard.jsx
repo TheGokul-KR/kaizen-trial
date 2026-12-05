@@ -346,7 +346,7 @@ function TechnicianDashboard() {
       markFresh(ticket?._id);
       void fetchComplaints();
     };
-    const events = ["complaintUpdated", "ticketAssigned", "ticketReopened", "newComplaint"];
+    const events = ["complaintUpdated", "ticketAssigned", "ticketReopened", "newComplaint", "resolutionSubmitted", "resolutionVerified", "resolutionRejected"];
     events.forEach(event => socket.on(event, onUpdate));
     return () => events.forEach(event => socket.off(event, onUpdate));
   }, []);
@@ -618,7 +618,7 @@ function TechnicianDashboard() {
                 <PushNotificationControl />
               </div>
 
-              <NotificationBell complaints={complaints} />
+              <NotificationBell complaints={complaints} userId={sessionStorage.getItem("userId")} />
 
               <button
                 type="button"

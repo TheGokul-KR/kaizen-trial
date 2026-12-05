@@ -3,8 +3,15 @@ import { createPortal } from "react-dom";
 import { Link } from "react-router-dom";
 import { Bell, CheckCheck, ChevronRight, X } from "lucide-react";
 
-const storageKey = "seen_notifications";
 const dateFormat = new Intl.DateTimeFormat("en-IN", { dateStyle: "medium", timeStyle: "short" });
+const activityFields = {
+  Assigned: "assignedAt",
+  "In Progress": "technicianStartedAt",
+  "Resolution Submitted": "resolutionSubmittedAt",
+  "Resolution Rejected": "hodResolutionDecisionAt",
+  Completed: "completedAt",
+  Closed: "closedAt",
+};
 const statusTones = {
   Assigned: "bg-teal-100 text-teal-900",
   Accepted: "bg-sky-100 text-sky-900",
@@ -15,38 +22,49 @@ const statusTones = {
   Closed: "bg-slate-100 text-slate-700",
 };
 
-function readSeenIds() {
+function readSeen(storageKey) {
   try {
-    const saved = JSON.parse(localStorage.getItem(storageKey) || "[]");
-    return new Set(Array.isArray(saved) ? saved : []);
+    const saved = JSON.parse(localStorage.getItem(storageKey) || "null");
+    if (Array.isArray(saved?.keys) && Array.isArray(saved.previousIds)) return saved;
+    const previousIds = JSON.parse(localStorage.getItem("seen_notifications") || "[]");
+    return { keys: [], previousIds: Array.isArray(previousIds) ? previousIds : [], migratedAt: Date.now() };
   } catch {
-    return new Set();
+    return { keys: [], previousIds: [], migratedAt: 0 };
   }
 }
 
-export default function NotificationBell({ complaints = [] }) {
+export default function NotificationBell({ complaints = [], userId }) {
+  const storageKey = `kaizen:seen-ticket-activity:${userId}`;
   const [open, setOpen] = useState(false);
-  const [seenIds, setSeenIds] = useState(readSeenIds);
+  const [seen, setSeen] = useState(() => readSeen(storageKey));
   const trigger = useRef(null);
   const closeButton = useRef(null);
   const panel = useRef(null);
   const panelId = useId();
   const headingId = useId();
 
-  const items = useMemo(() => [...complaints]
-    .sort((a, b) => new Date(b.createdAt) - new Date(a.createdAt))
-    .slice(0, 10), [complaints]);
-  const unread = items.filter(ticket => !seenIds.has(ticket._id)).length;
+  const items = useMemo(() => complaints.map(ticket => {
+    const status = ticket.status || "Updated";
+    const acceptedAt = status === "Accepted" && ticket.timeline?.findLast(event => event.action === "TICKET_ACCEPTED")?.createdAt;
+    const activity = ticket[activityFields[status]] || acceptedAt || ticket.updatedAt || ticket.createdAt;
+    const time = Date.parse(activity) || 0;
+    return { ticket, status, time, key: `${ticket._id}:${status}:${time}` };
+  }).sort((a, b) => b.time - a.time).slice(0, 10), [complaints]);
+  const isRead = ({ ticket, time, key }) => seen.keys.includes(key)
+    || (time <= seen.migratedAt && seen.previousIds.includes(ticket._id));
+  const unread = items.filter(item => !isRead(item)).length;
 
-  function markSeen(ids) {
-    const next = new Set([...seenIds, ...ids]);
-    setSeenIds(next);
+  function markSeen(keys) {
+    setSeen(previous => ({ ...previous, keys: [...new Set([...previous.keys, ...keys])].slice(-200) }));
+  }
+
+  useEffect(() => {
     try {
-      localStorage.setItem(storageKey, JSON.stringify([...next]));
+      localStorage.setItem(storageKey, JSON.stringify(seen));
     } catch {
       // Keep the read state for this visit if browser storage is unavailable.
     }
-  }
+  }, [storageKey, seen]);
 
   function closePanel() {
     setOpen(false);
@@ -130,16 +148,16 @@ export default function NotificationBell({ complaints = [] }) {
             </div>
             {items.length ? (
               <ul className="min-h-0 divide-y divide-slate-100 overflow-y-auto overscroll-contain">
-                {items.map(ticket => {
-                  const isUnread = !seenIds.has(ticket._id);
-                  const date = new Date(ticket.createdAt);
-                  const timestamp = Number.isNaN(date.getTime()) ? "" : dateFormat.format(date);
-                  const status = ticket.status || "Updated";
+                {items.map(item => {
+                  const { ticket, status, time, key } = item;
+                  const isUnread = !isRead(item);
+                  const date = new Date(time);
+                  const timestamp = time ? dateFormat.format(date) : "";
                   const location = ticket.location?.roomName || ticket.location?.roomNumber || ticket.roomNumber || ticket.location?.area;
                   return (
                     <li key={ticket._id}>
                       <Link to={`/technician/complaint/${ticket._id}`}
-                        onClick={() => { markSeen([ticket._id]); setOpen(false); }}
+                        onClick={() => { markSeen([key]); setOpen(false); }}
                         className={`flex items-start gap-2.5 px-3 py-3 hover:bg-teal-50 focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-teal-600 ${isUnread ? "bg-teal-50/55" : ""}`}
                       >
                         <span className={`mt-1.5 h-2 w-2 shrink-0 rounded-full ${isUnread ? "bg-teal-600" : "bg-slate-200"}`} aria-hidden="true" />
@@ -166,7 +184,7 @@ export default function NotificationBell({ complaints = [] }) {
               <p className="px-4 py-7 text-center text-sm text-slate-600">No notifications yet.</p>
             )}
             <div className="shrink-0 border-t border-teal-100 bg-white px-3 py-1">
-              <button type="button" onClick={() => markSeen(items.map(ticket => ticket._id))} disabled={!unread}
+              <button type="button" onClick={() => markSeen(items.map(item => item.key))} disabled={!unread}
                 className="flex min-h-11 items-center gap-1.5 rounded-lg px-2 text-xs font-bold text-teal-800 hover:bg-teal-50 focus-visible:outline focus-visible:outline-2 focus-visible:outline-teal-600 disabled:text-slate-500 disabled:hover:bg-transparent">
                 <CheckCheck size={16} aria-hidden="true" />
                 Mark all as read

@@ -1,6 +1,7 @@
 const pagination = require("../utils/pagination");
 const crypto = require("crypto");
 const User = require("../models/User");
+const JobLease = require("../models/JobLease");
 const Complaint = require("../models/complaint");
 const { sendAccountActivationEmail } = require("../utils/mailer");
 const { presentTicket } = require("../utils/ticketMedia");
@@ -76,6 +77,46 @@ function generateActivationToken() {
     rawToken,
     tokenHash,
   };
+}
+
+async function replaceActivationInvite(user, send) {
+  const lease = { _id: `activation-resend:${user.id}`, owner: crypto.randomUUID() };
+  try {
+    await JobLease.findOneAndUpdate(
+      { _id: lease._id, expiresAt: { $lte: new Date() } },
+      { $set: { owner: lease.owner, expiresAt: new Date(Date.now() + 60_000) } },
+      { upsert: true }
+    );
+  } catch (error) {
+    if (error.code === 11000) return false;
+    throw error;
+  }
+
+  const filter = {
+    _id: user._id,
+    email: user.email,
+    isActive: user.isActive,
+    isDeleted: { $ne: true },
+    accountActivated: { $ne: true },
+    activationTokenHash: user.activationTokenHash ?? null,
+  };
+  try {
+    if (!(await User.exists(filter))) return false;
+    const { rawToken, tokenHash } = generateActivationToken();
+    // Keep the previous invitation valid while the email provider is contacted.
+    await send(rawToken);
+    const result = await User.updateOne(filter, { $set: {
+      activationTokenHash: tokenHash,
+      activationTokenExpiresAt: new Date(Date.now() + 24 * 60 * 60 * 1000),
+    } });
+    return result.modifiedCount === 1;
+  } finally {
+    await JobLease.deleteOne(lease).catch(error => console.error("Invitation resend lease cleanup failed:", error.name));
+  }
+}
+
+function inviteChanged(res) {
+  return res.status(409).json({ message: "The account changed or another resend is in progress. Refresh and try again." });
 }
 
 const sendHODActivationEmail = ({ email, name, department, activationToken }) =>
@@ -496,30 +537,14 @@ exports.resendTechnicianActivation =
         });
       }
 
-      const {
-        rawToken,
-        tokenHash,
-      } = generateActivationToken();
-
-      technician.activationTokenHash =
-        tokenHash;
-
-      technician.activationTokenExpiresAt =
-        new Date(
-          Date.now() +
-            24 * 60 * 60 * 1000
-        );
-
-      await technician.save();
-
-      await sendTechnicianActivationEmail({
+      const sent = await replaceActivationInvite(technician, activationToken => sendTechnicianActivationEmail({
         email: technician.email,
         name: technician.name,
         techId: technician.techId,
-        department:
-          technician.department,
-        activationToken: rawToken,
-      });
+        department: technician.department,
+        activationToken,
+      }));
+      if (!sent) return inviteChanged(res);
 
       return res.json({
         message:
@@ -1162,30 +1187,13 @@ exports.resendHODActivation =
         });
       }
 
-      const {
-        rawToken,
-        tokenHash,
-      } = generateActivationToken();
-
-      hod.activationTokenHash =
-        tokenHash;
-
-      hod.activationTokenExpiresAt =
-        new Date(
-          Date.now() +
-            24 * 60 * 60 * 1000
-        );
-
-      await hod.save();
-
-      await sendHODActivationEmail({
+      const sent = await replaceActivationInvite(hod, activationToken => sendHODActivationEmail({
         email: hod.email,
         name: hod.name,
-        department:
-          hod.department,
-        activationToken:
-          rawToken,
-      });
+        department: hod.department,
+        activationToken,
+      }));
+      if (!sent) return inviteChanged(res);
 
       return res.json({
         message:
@@ -1963,20 +1971,13 @@ exports.resendAdministratorActivation = async (req, res) => {
     _id: req.params.id, role: "Admin", isActive: true, accountActivated: false, isDeleted: { $ne: true },
   }).select("+activationTokenHash +activationTokenExpiresAt");
   if (!administrator) return res.status(409).json({ message: "Only active administrators awaiting activation can be invited again." });
-  const { rawToken, tokenHash } = generateActivationToken();
-  const filter = { _id: administrator._id, isActive: true, accountActivated: false, activationTokenHash: administrator.activationTokenHash };
-  const expiresAt = new Date(Date.now() + 24 * 60 * 60 * 1000);
-  const update = await User.updateOne(filter, { $set: { activationTokenHash: tokenHash, activationTokenExpiresAt: expiresAt } });
-  if (!update.modifiedCount) return res.status(409).json({ message: "The account changed. Please refresh and try again." });
   try {
-    await sendAdministratorActivationEmail({
+    const sent = await replaceActivationInvite(administrator, activationToken => sendAdministratorActivationEmail({
       name: administrator.name, email: administrator.email, designation: administrator.designation,
-      customDesignation: administrator.customDesignation, activationToken: rawToken,
-    });
+      customDesignation: administrator.customDesignation, activationToken,
+    }));
+    if (!sent) return inviteChanged(res);
   } catch (error) {
-    await User.updateOne({ ...filter, activationTokenHash: tokenHash }, { $set: {
-      activationTokenHash: administrator.activationTokenHash, activationTokenExpiresAt: administrator.activationTokenExpiresAt,
-    } });
     console.error("Administrator activation resend failed:", error.message);
     return res.status(502).json({ message: "The email service did not send the new invitation. Try again later." });
   }
@@ -2340,30 +2341,12 @@ exports.resendManagementAdminActivation =
         });
       }
 
-      const {
-        rawToken,
-        tokenHash,
-      } = generateActivationToken();
-
-      managementAdmin.activationTokenHash =
-        tokenHash;
-
-      managementAdmin.activationTokenExpiresAt =
-        new Date(
-          Date.now() +
-            24 * 60 * 60 * 1000
-        );
-
-      await managementAdmin.save();
-
-      await sendManagementAdminActivationEmail({
-        email:
-          managementAdmin.email,
-        name:
-          managementAdmin.name,
-        activationToken:
-          rawToken,
-      });
+      const sent = await replaceActivationInvite(managementAdmin, activationToken => sendManagementAdminActivationEmail({
+        email: managementAdmin.email,
+        name: managementAdmin.name,
+        activationToken,
+      }));
+      if (!sent) return inviteChanged(res);
 
       return res.json({
         message:

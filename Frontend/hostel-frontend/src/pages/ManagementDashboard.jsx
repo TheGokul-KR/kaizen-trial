@@ -68,7 +68,7 @@ export default function ManagementDashboard() {
         <h2 className="text-lg font-semibold">{selected.title}</h2>
         <p>{selected.status} · {selected.department?.toUpperCase()}</p>
         <p className="whitespace-pre-wrap">{selected.complaintText}</p>
-        <TicketEvidence key={selected._id} ticket={selected} className="pt-2" />
+        <TicketEvidence key={selected._id} ticket={selected} className="pt-2" refreshEndpoint={`/admin/management-admin/tickets/${selected._id}`} />
       </section>}
       <section className="space-y-2">
         <h2 className="text-lg font-semibold">Tickets</h2>
