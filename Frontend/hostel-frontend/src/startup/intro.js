@@ -1,4 +1,7 @@
 (() => {
+  const nativeIntro = /\bKaizenLocalIntro\/1\b/.test(navigator.userAgent);
+  if (nativeIntro) document.documentElement.classList.add("kaizen-native-intro");
+
   const styles = document.querySelectorAll("link[data-kaizen-style]");
   if (styles.length) {
     // Download the app styles in parallel without blocking the intro’s first paint.
@@ -9,7 +12,7 @@
 
   const intro = document.getElementById("kaizen-startup-intro");
   const seenKey = "kaizen_intro_seen";
-  if (!intro?.showModal || /\bKaizenLocalIntro\/1\b/.test(navigator.userAgent)) return;
+  if (!intro?.showModal || nativeIntro) return;
   try {
     if (sessionStorage.getItem(seenKey) === "1") return;
   } catch {

@@ -2,9 +2,18 @@ import { Hammer, Wrench } from "lucide-react";
 import { KaizenMarkSvg } from "./KaizenLogo";
 import "./KaizenMotion.css";
 
-export default function BrandLoader({ label = "Loading KAIZEN…", compact = false }) {
+export default function BrandLoader({ label = "Loading KAIZEN…", compact = false, still = false, showLabel = false }) {
   if (compact) {
     return <span className="kaizen-inline-tool" aria-hidden="true"><Wrench size={17} /></span>;
+  }
+
+  if (still) {
+    return (
+      <div className="kaizen-loading kaizen-loading-still" role="status" aria-label={label}>
+        <img src="/campus-icon.svg" width={76} height={76} alt="" />
+        {showLabel && <p>{label}</p>}
+      </div>
+    );
   }
 
   return (

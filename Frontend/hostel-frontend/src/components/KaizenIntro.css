@@ -1,3 +1,6 @@
+.kaizen-native-intro .kaizen-startup-status span { display: none; }
+.kaizen-native-intro .kaizen-startup-status img { width: 76px; height: 76px; }
+
 .kaizen-intro {
   box-sizing: border-box;
   position: fixed;

@@ -13,6 +13,17 @@
   font-size: .875rem;
 }
 
+.kaizen-loading-still {
+  position: relative;
+  background: #092f25;
+}
+
+.kaizen-loading-still > p {
+  position: absolute;
+  top: calc(50% + 56px);
+  margin: 0;
+}
+
 .kaizen-loader {
   position: relative;
   display: grid;

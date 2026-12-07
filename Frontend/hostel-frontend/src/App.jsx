@@ -12,6 +12,8 @@ import api from "./services/api";
 import { clearSession, storeSessionProfile } from "./utils/clearSession";
 import { syncAndroidPush } from "./services/androidPush";
 import { dashboardPageLoaders } from "./services/dashboardPageLoaders";
+import { androidWelcomeComplete, completeAndroidWelcome, isAndroidApp } from "./utils/androidApp";
+import WelcomePage from "./pages/WelcomePage";
 import { ToastContainer } from "react-toastify";
 
 // Lazy-load pages so they are downloaded when needed
@@ -19,7 +21,6 @@ const Settings = lazy(dashboardPageLoaders["/settings"]);
 const Login = lazy(dashboardPageLoaders["/login"]);
 const ForgotPassword = lazy(() => import("./pages/ForgotPassword"));
 const ResetPassword = lazy(() => import("./pages/ResetPassword"));
-const WelcomePage = lazy(() => import("./pages/WelcomePage"));
 
 const AdminDashboard = lazy(() => import("./pages/AdminDashboard"));
 const AdminActivateAccount = lazy(() => import("./pages/AdminActivateAccount"));
@@ -42,6 +43,7 @@ const AdminCommunications = lazy(() => import("./pages/AdminCommunications"));
 const HODDashboard = lazy(() => import("./pages/HODDashboard"));
 const HODCreateTicket = lazy(dashboardPageLoaders["/hod/tickets/new"]);
 const HODTicketDetail = lazy(dashboardPageLoaders["/hod/tickets/:id"]);
+const dashboardPaths = new Set(["/admin", "/hod", "/technician", "/management"]);
 
 
 /* =========================================================
@@ -63,14 +65,14 @@ const ProtectedRoute = ({ children, allowedRoles = [] }) => {
   }[role];
 
   return (
-    <Suspense key={pathname} fallback={
+    <Suspense key={pathname} fallback={isAndroidApp && dashboardPaths.has(pathname) ? <BrandLoader still /> : (
       <div role="status" className={`grid min-h-dvh place-items-center text-sm font-semibold ${background}`}>
         <span className="inline-flex items-center gap-2.5 rounded-full bg-white px-4 py-2.5 shadow-sm">
           <span aria-hidden="true" className="h-4 w-4 rounded-full border-2 border-current border-r-transparent motion-safe:animate-spin" />
           Opening page…
         </span>
       </div>
-    }>
+    )}>
       {children}
     </Suspense>
   );
@@ -88,6 +90,10 @@ const RedirectIfLoggedIn = ({ children }) => {
   const home = getHomeForSession();
   return home ? <Navigate to={home} replace /> : children;
 };
+
+function PublicHome() {
+  return androidWelcomeComplete() ? <Navigate to="/login" replace /> : <WelcomePage />;
+}
 /* =========================================================
    APP
 ========================================================= */
@@ -111,6 +117,7 @@ function App() {
         if (request.signal.aborted) return;
         if (!data?.user?.id || !data.user.role) throw new Error("Incomplete sign-in response");
         storeSessionProfile(data.user);
+        completeAndroidWelcome();
         void syncAndroidPush(String(data.user.id)).catch(() => {});
         setSessionState("ready");
       } catch (error) {
@@ -139,8 +146,8 @@ function App() {
     setSessionAttempt(attempt => attempt + 1);
   }
 
-  const loading = <BrandLoader />;
-  const sessionLoading = <BrandLoader label={sessionState === "retrying" ? "Still connecting to KAIZEN…" : "Checking sign-in…"} />;
+  const loading = <BrandLoader still={isAndroidApp} />;
+  const sessionLoading = <BrandLoader still={isAndroidApp} label={sessionState === "retrying" ? "Still connecting to KAIZEN…" : "Checking sign-in…"} showLabel={sessionState === "retrying"} />;
   const sessionUnavailable = (
     <main className="kaizen-loading px-5 text-center">
       <h1 className="text-xl font-bold">Couldn’t check your sign-in</h1>
@@ -176,7 +183,7 @@ function App() {
           path="/"
           element={
             <RedirectIfLoggedIn>
-              <WelcomePage />
+              <PublicHome />
             </RedirectIfLoggedIn>
           }
         />

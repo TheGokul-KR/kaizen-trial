@@ -5,6 +5,7 @@ import BrandBar from "../components/BrandBar";
 import { KaizenMarkSvg } from "../components/KaizenLogo";
 import ProjectCredits from "../components/ProjectCredits";
 import { preloadDashboardPage } from "../services/dashboardPageLoaders";
+import { completeAndroidWelcome } from "../utils/androidApp";
 
 const portals = [
   { Icon: Building2, label: "HOD / Authority", description: "Report and review repairs" },
@@ -14,7 +15,10 @@ const portals = [
 
 export default function WelcomePage() {
   const navigate = useNavigate();
-  const signIn = () => navigate("/login");
+  const signIn = () => {
+    completeAndroidWelcome();
+    navigate("/login");
+  };
 
   useEffect(() => {
     if (!window.requestIdleCallback) return;
